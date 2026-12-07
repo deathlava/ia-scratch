@@ -180,7 +180,7 @@ def comp_stmt(t, node, prev_id):
         bid = add_block(t, "looks_switchbackdropto")
         menu = add_block(t, "looks_backdrops", parent=bid, shadow=True,
                          fields={"BACKDROP": [node[1], None]})
-        t.blocks[bid]["inputs"]["BACKDROP_CHOICE"] = [1, menu]
+        t.blocks[bid]["inputs"]["BACKDROP"] = [1, menu]
     elif tag == "cloneof":
         bid = add_block(t, "control_create_clone_of")
         menu = add_block(t, "control_create_clone_of_menu", parent=bid, shadow=True,
@@ -281,7 +281,7 @@ BTN_STATS = Target("BoutonStats")
 BTN_BACK = Target("BoutonRetour")
 
 for n in ["g\u00e9n\u00e9ration", "record", "vitesse", "vivants", "indexClones",
-          "obstaclePresent", "obstacleX", "geneTmp", "i", "bestI", "bestFit",
+          "obstaclePresent", "obstacleX", "obXtmp", "obPtmp", "geneTmp", "i", "bestI", "bestFit",
           "population", "mutation", "intervalle", "slotIdx", "d\u00e9marr\u00e9",
           "g\u00e8ne du meilleur"]:
     STAGE.addvar(n)
@@ -387,13 +387,16 @@ bcasthat(STAGE, "demarrer", 60, 620,
         ("change", "vitesse", 0.2)))
 
 # ---- IA : vie d'un clone
+# le clone recopie lui-meme indexClones (global) : la boucle de la scene rend la
+# main apres chaque iteration, donc la valeur lue est bien celle de sa creation
 clonehat(IA, 60, 20,
+    ("set", "monIndex", V("indexClones")),
+    ("set", "monGene", ("item", "genes", V("monIndex"))),
     ("show",),
     ("goto", ("op", "+", -150, ("rand", 0, 40)), -65),
     ("set", "vy", 0),
     ("set", "mesPoints", 0),
     ("set", "auSol", 1),
-    ("set", "monGene", ("item", "genes", V("monIndex"))),
     ("forever",
         ("if", ("cmp", "=", V("auSol"), 0),
             ("changey", V("vy")),
@@ -421,8 +424,8 @@ clonehat(IA, 60, 20,
 bcasthat(IA, "tue", 460, 20,
     ("if", ("cmp", ">", V("monIndex"), 0),
         ("replace", "fitness", V("monIndex"), V("mesPoints")),
-        ("change", "vivants", -1)),
-    ("deleteclone",))
+        ("change", "vivants", -1),
+        ("deleteclone",)))
 
 # ---- IA : un obstacle passe
 bcasthat(IA, "passe", 460, 200,
@@ -478,19 +481,24 @@ flaghat(OBS, 60, 20,
         ("wait", V("intervalle"))))
 
 # ---- Obstacle : obstacle le plus proche devant les IA (positions reelles, chaque image)
+# scan des 6 slots DEROULE (pas de boucle : chaque bloc d'une passe s'execute sans
+# rendre la main) puis publication atomique de obstacleX/obstaclePresent : les IA
+# lisent toujours un couple coherent et frais (1 image de fraicheur max)
+def scan_slot(n):
+    return ("if", ("cmp", "=", ("item", "slotVivant", n), 1),
+            ("if", ("and",
+                ("cmp", ">", ("item", "slotX", n), -200),
+                ("cmp", "<", ("item", "slotX", n), V("obXtmp"))),
+                ("set", "obXtmp", ("item", "slotX", n)),
+                ("set", "obPtmp", 1)))
 flaghat(OBS, 60, 480,
     ("forever",
-        ("set", "iLoc", 1),
-        ("set", "obstacleX", 1000),
-        ("set", "obstaclePresent", 0),
-        ("repeat", 6,
-            ("if", ("cmp", "=", ("item", "slotVivant", V("iLoc")), 1),
-                ("if", ("and",
-                    ("cmp", ">", ("item", "slotX", V("iLoc")), -200),
-                    ("cmp", "<", ("item", "slotX", V("iLoc")), V("obstacleX"))),
-                    ("set", "obstacleX", ("item", "slotX", V("iLoc"))),
-                    ("set", "obstaclePresent", 1))),
-            ("change", "iLoc", 1))))
+        ("set", "obXtmp", 1000),
+        ("set", "obPtmp", 0),
+        scan_slot(1), scan_slot(2), scan_slot(3),
+        scan_slot(4), scan_slot(5), scan_slot(6),
+        ("set", "obstacleX", V("obXtmp")),
+        ("set", "obstaclePresent", V("obPtmp"))))
 
 # ---- Obstacle : vie d'un clone
 clonehat(OBS, 60, 900,
@@ -513,8 +521,7 @@ clonehat(OBS, 60, 900,
 # ---- Obstacle : fin forcee (timeout de generation)
 # garde-fou : l'original (monSlot = 0) ne fait rien
 bcasthat(OBS, "tue", 460, 20,
-    ("if", ("cmp", ">", V("monSlot"), 0),) + libere_slot(),
-    ("deleteclone",))
+    ("if", ("cmp", ">", V("monSlot"), 0),) + libere_slot() + (("deleteclone",),))
 
 # ---------------------------------------------------------------- assets
 BACKDROP = ('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" '
