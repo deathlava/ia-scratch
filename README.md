@@ -36,7 +36,7 @@ les sauts ratés disparaissent, la population synchronise son saut. 📈
 
 - `Stage` : la boucle des générations (taille de la population = 20, mutation = ±20)
 - `IA` : la physique (gravité `-1`, force du saut `14`) et la décision de saut
-- `Obstacle` : le spawner (un obstacle toutes les ~0,3 s)
+- `Obstacle` : le spawner (une vague toutes les 1,5 s → jusqu'à 2 obstacles à l'écran) et le calcul de l'obstacle le plus proche devant les IA
 
 Ideas : change la population à 50, la mutation à ±40 (évolution plus chaotique),
 ou ajoute des obstacles de deux hauteurs différentes pour une IA à 2 gènes.
