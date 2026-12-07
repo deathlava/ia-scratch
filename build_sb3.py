@@ -1,0 +1,486 @@
+#!/usr/bin/env python3
+"""Genere un projet Scratch 3 (.sb3) : simulation d'IA genetique qui apprend a sauter
+par-dessus des obstacles, dans le style des videos de Code BH."""
+import json, hashlib, zipfile, os
+
+# ---------------------------------------------------------------- ids
+def vid(name): return "v_" + name
+def lid(name): return "l_" + name
+BCAST = {"tue": "bc_tue", "passe": "bc_passe"}
+BC_NAME = {"tue": "tue", "passe": "pass\u00e9"}
+
+# ---------------------------------------------------------------- compiler
+_idc = [0]
+def nid():
+    _idc[0] += 1
+    return "b%04d" % _idc[0]
+
+BOOL_TAGS = {"cmp", "and", "or", "not", "touching"}
+
+class Target:
+    def __init__(self, name, is_stage=False):
+        self.name = name
+        self.is_stage = is_stage
+        self.blocks = {}
+        self.vars = {}    # name -> default value
+        self.lists = {}   # name -> []
+        self.script_y = [10]
+
+    def addvar(self, name, default=0):
+        self.vars[name] = default
+
+    def addlist(self, name):
+        self.lists[name] = []
+
+    def next_y(self):
+        self.script_y[0] += 400
+        return self.script_y[0]
+
+def add_block(t, opcode, parent=None, shadow=False, topLevel=False, x=None, y=None, fields=None):
+    i = nid()
+    b = {"opcode": opcode, "next": None, "parent": parent,
+         "inputs": {}, "fields": fields or {}, "shadow": shadow, "topLevel": topLevel}
+    if topLevel:
+        b["x"], b["y"] = x, y
+    t.blocks[i] = b
+    return i
+
+def num_shadow(t, owner):
+    return add_block(t, "math_number", parent=owner, shadow=True, fields={"NUM": ["0"]})
+
+def comp_rep(t, node, owner):
+    """Compile un reporter -> (block_id, is_boolean)"""
+    tag = node[0]
+    if tag == "n":
+        return ("lit", node[1])
+    if tag == "v":
+        return (add_block(t, "data_variable", parent=owner,
+                          fields={"VARIABLE": [node[1], vid(node[1])]}), False)
+    if tag == "list":
+        return (add_block(t, "data_listcontents", parent=owner,
+                          fields={"LIST": [node[1], lid(node[1])]}), False)
+    if tag == "length":
+        return (add_block(t, "data_lengthoflist", parent=owner,
+                          fields={"LIST": [node[1], lid(node[1])]}), False)
+    if tag == "item":
+        bid = add_block(t, "data_itemoflist", parent=owner,
+                        fields={"LIST": [node[1], lid(node[1])]})
+        fill_input(t, bid, "INDEX", node[2])
+        return (bid, False)
+    if tag == "op":
+        opmap = {"+": "operator_add", "-": "operator_subtract",
+                 "*": "operator_multiply", "/": "operator_divide"}
+        bid = add_block(t, opmap[node[1]], parent=owner)
+        fill_input(t, bid, "NUM1", node[2])
+        fill_input(t, bid, "NUM2", node[3])
+        return (bid, False)
+    if tag == "rand":
+        bid = add_block(t, "operator_random", parent=owner)
+        fill_input(t, bid, "FROM", node[1])
+        fill_input(t, bid, "TO", node[2])
+        return (bid, False)
+    if tag == "cmp":
+        opmap = {">": "operator_gt", "<": "operator_lt", "=": "operator_equals"}
+        bid = add_block(t, opmap[node[1]], parent=owner)
+        fill_input(t, bid, "OPERAND1", node[2])
+        fill_input(t, bid, "OPERAND2", node[3])
+        return (bid, True)
+    if tag == "and":
+        bid = add_block(t, "operator_and", parent=owner)
+        fill_input(t, bid, "OPERAND1", node[1])
+        fill_input(t, bid, "OPERAND2", node[2])
+        return (bid, True)
+    if tag == "or":
+        bid = add_block(t, "operator_or", parent=owner)
+        fill_input(t, bid, "OPERAND1", node[1])
+        fill_input(t, bid, "OPERAND2", node[2])
+        return (bid, True)
+    if tag == "not":
+        bid = add_block(t, "operator_not", parent=owner)
+        fill_input(t, bid, "OPERAND", node[1])
+        return (bid, True)
+    if tag == "touching":
+        bid = add_block(t, "sensing_touchingobject", parent=owner)
+        menu = add_block(t, "sensing_touchingobjectmenu", parent=bid, shadow=True,
+                         fields={"TOUCHINGOBJECTMENU": [node[1], None]})
+        t.blocks[bid]["inputs"]["TOUCHINGOBJECTMENU"] = [1, menu]
+        return (bid, True)
+    if tag == "xpos":
+        return (add_block(t, "motion_xposition", parent=owner), False)
+    if tag == "ypos":
+        return (add_block(t, "motion_yposition", parent=owner), False)
+    if tag == "timer":
+        return (add_block(t, "sensing_timer", parent=owner), False)
+    raise ValueError("reporter inconnu: %r" % (node,))
+
+def fill_input(t, owner, iname, node):
+    """Remplit un input numerique/texte avec litteral, block ou block+ombre."""
+    if isinstance(node, (int, float)) and not isinstance(node, bool):
+        t.blocks[owner]["inputs"][iname] = [1, [4, str(node)]]
+    elif isinstance(node, str):
+        t.blocks[owner]["inputs"][iname] = [1, [10, node]]
+    else:
+        bid, _ = comp_rep(t, node, owner)
+        if isinstance(node, tuple) and node[0] in BOOL_TAGS:
+            t.blocks[owner]["inputs"][iname] = [2, bid]
+        else:
+            sh = num_shadow(t, owner)
+            t.blocks[owner]["inputs"][iname] = [3, bid, sh]
+
+def comp_stmt(t, node, prev_id):
+    bid = None
+    tag = node[0]
+    if tag == "set":
+        bid = add_block(t, "data_setvariableto", fields={"VARIABLE": [node[1], vid(node[1])]})
+        fill_input(t, bid, "VALUE", node[2])
+    elif tag == "change":
+        bid = add_block(t, "data_changevariableby", fields={"VARIABLE": [node[1], vid(node[1])]})
+        fill_input(t, bid, "VALUE", node[2])
+    elif tag == "addlist":
+        bid = add_block(t, "data_addtolist", fields={"LIST": [node[1], lid(node[1])]})
+        fill_input(t, bid, "ITEM", node[2])
+    elif tag == "replace":
+        bid = add_block(t, "data_replaceitemoflist", fields={"LIST": [node[1], lid(node[1])]})
+        fill_input(t, bid, "INDEX", node[2])
+        fill_input(t, bid, "ITEM", node[3])
+    elif tag == "deleteall":
+        bid = add_block(t, "data_deletealloflist", fields={"LIST": [node[1], lid(node[1])]})
+    elif tag == "goto":
+        bid = add_block(t, "motion_gotoxy")
+        fill_input(t, bid, "X", node[1])
+        fill_input(t, bid, "Y", node[2])
+    elif tag == "sety":
+        bid = add_block(t, "motion_sety")
+        fill_input(t, bid, "Y", node[1])
+    elif tag == "changey":
+        bid = add_block(t, "motion_changeyby")
+        fill_input(t, bid, "DY", node[1])
+    elif tag == "changex":
+        bid = add_block(t, "motion_changexby")
+        fill_input(t, bid, "DX", node[1])
+    elif tag == "show":
+        bid = add_block(t, "looks_show")
+    elif tag == "hide":
+        bid = add_block(t, "looks_hide")
+    elif tag == "deleteclone":
+        bid = add_block(t, "control_delete_this_clone")
+    elif tag == "resettimer":
+        bid = add_block(t, "sensing_resettimer")
+    elif tag == "cloneof":
+        bid = add_block(t, "control_create_clone_of")
+        menu = add_block(t, "control_create_clone_of_menu", parent=bid, shadow=True,
+                         fields={"CLONE_OPTION": [node[1], None]})
+        t.blocks[bid]["inputs"]["CLONE_OPTION"] = [1, menu]
+    elif tag == "broadcast":
+        bid = add_block(t, "event_broadcast")
+        menu = add_block(t, "event_broadcast_menu", parent=bid, shadow=True,
+                         fields={"BROADCAST_OPTION": [BC_NAME[node[1]], BCAST[node[1]]]})
+        t.blocks[bid]["inputs"]["BROADCAST_INPUT"] = [1, menu]
+    elif tag == "wait":
+        bid = add_block(t, "control_wait")
+        fill_input(t, bid, "DURATION", node[1])
+    elif tag == "waituntil":
+        bid = add_block(t, "control_wait_until")
+        fill_input(t, bid, "CONDITION", node[1])
+    elif tag == "forever":
+        bid = add_block(t, "control_forever")
+        if len(node) > 1:
+            first = comp_stack(t, list(node[1:]), bid)
+            t.blocks[bid]["inputs"]["SUBSTACK"] = [2, first]
+    elif tag == "repeat":
+        bid = add_block(t, "control_repeat")
+        fill_input(t, bid, "TIMES", node[1])
+        if len(node) > 2:
+            first = comp_stack(t, list(node[2:]), bid)
+            t.blocks[bid]["inputs"]["SUBSTACK"] = [2, first]
+    elif tag == "repeatuntil":
+        bid = add_block(t, "control_repeat_until")
+        fill_input(t, bid, "CONDITION", node[1])
+        if len(node) > 2:
+            first = comp_stack(t, list(node[2:]), bid)
+            t.blocks[bid]["inputs"]["SUBSTACK"] = [2, first]
+    elif tag == "if":
+        bid = add_block(t, "control_if")
+        fill_input(t, bid, "CONDITION", node[1])
+        if len(node) > 2:
+            first = comp_stack(t, list(node[2:]), bid)
+            t.blocks[bid]["inputs"]["SUBSTACK"] = [2, first]
+    elif tag == "ifelse":
+        bid = add_block(t, "control_if_else")
+        fill_input(t, bid, "CONDITION", node[1])
+        if node[2]:
+            first = comp_stack(t, list(node[2]), bid)
+            t.blocks[bid]["inputs"]["SUBSTACK"] = [2, first]
+        if node[3]:
+            first = comp_stack(t, list(node[3]), bid)
+            t.blocks[bid]["inputs"]["SUBSTACK2"] = [2, first]
+    else:
+        raise ValueError("statement inconnu: %r" % (node,))
+    if prev_id is not None:
+        t.blocks[prev_id]["next"] = bid
+        t.blocks[bid]["parent"] = prev_id
+    return bid
+
+def comp_stack(t, stmts, parent=None):
+    first, prev = None, None
+    for nd in stmts:
+        bid = comp_stmt(t, nd, prev)
+        if prev is None:
+            first = bid
+            t.blocks[bid]["parent"] = parent
+        prev = bid
+    return first
+
+def hat(t, opcode, x, y, fields=None, stmts=()):
+    hid = add_block(t, opcode, topLevel=True, x=x, y=y, fields=fields or {})
+    if stmts:
+        first = comp_stack(t, list(stmts), hid)
+        t.blocks[hid]["next"] = first
+        t.blocks[first]["parent"] = hid
+    return hid
+
+def flaghat(t, x, y, *stmts):
+    return hat(t, "event_whenflagclicked", x, y, stmts=stmts)
+
+def clonehat(t, x, y, *stmts):
+    return hat(t, "control_start_as_clone", x, y, stmts=stmts)
+
+def bcasthat(t, name, x, y, *stmts):
+    return hat(t, "event_whenbroadcastreceived", x, y,
+               fields={"BROADCAST_OPTION": [BC_NAME[name], BCAST[name]]}, stmts=stmts)
+
+# ---------------------------------------------------------------- scripts
+V = lambda n: ("v", n)
+STAGE = Target("Stage", is_stage=True)
+IA = Target("IA")
+OBS = Target("Obstacle")
+
+for n in ["g\u00e9n\u00e9ration", "record", "vitesse", "vivants", "indexClones",
+          "obstaclePresent", "obstacleX", "geneTmp", "i", "maxFit", "bestI",
+          "meilleurGene"]:
+    STAGE.addvar(n)
+for n in ["genes", "fitness"]:
+    STAGE.addlist(n)
+for n in ["vy", "monGene", "monIndex", "mesPoints", "auSol"]:
+    IA.addvar(n)
+OBS.addvar("compt\u00e9")
+
+G = "g\u00e9n\u00e9ration"
+
+# ---- Stage : boucle des generations
+flaghat(STAGE, 60, 20,
+    ("set", G, 1),
+    ("set", "record", 0),
+    ("set", "vitesse", 6),
+    ("set", "obstaclePresent", 0),
+    ("deleteall", "genes"),
+    ("deleteall", "fitness"),
+    ("forever",
+        ("deleteall", "genes"),
+        ("deleteall", "fitness"),
+        ("set", "indexClones", 0),
+        ("repeat", 20,
+            ("change", "indexClones", 1),
+            ("set", "geneTmp", ("op", "+", V("meilleurGene"), ("rand", -20, 20))),
+            ("if", ("cmp", "<", V("geneTmp"), 15),
+                ("set", "geneTmp", 15)),
+            ("addlist", "genes", V("geneTmp")),
+            ("addlist", "fitness", 0),
+            ("cloneof", "IA")),
+        ("set", "vivants", 20),
+        ("resettimer",),
+        ("waituntil", ("or",
+            ("cmp", "=", V("vivants"), 0),
+            ("cmp", ">", ("timer",), 30))),
+        ("broadcast", "tue"),
+        ("waituntil", ("cmp", "=", V("vivants"), 0)),
+        ("set", "i", 1),
+        ("set", "maxFit", 0),
+        ("set", "bestI", 1),
+        ("repeat", ("length", "fitness"),
+            ("if", ("cmp", ">", ("item", "fitness", V("i")), V("maxFit")),
+                ("set", "maxFit", ("item", "fitness", V("i"))),
+                ("set", "bestI", V("i"))),
+            ("change", "i", 1)),
+        ("if", ("cmp", ">", V("maxFit"), V("record")),
+            ("set", "record", V("maxFit"))),
+        ("set", "meilleurGene", ("item", "genes", V("bestI"))),
+        ("change", G, 1),
+        ("change", "vitesse", 0.2)))
+
+# ---- IA : vie d'un clone
+clonehat(IA, 60, 20,
+    ("show",),
+    ("goto", ("op", "+", -150, ("rand", 0, 40)), -65),
+    ("set", "vy", 0),
+    ("set", "mesPoints", 0),
+    ("set", "auSol", 1),
+    ("set", "monGene", ("item", "genes", V("monIndex"))),
+    ("forever",
+        ("if", ("cmp", "=", V("auSol"), 0),
+            ("changey", V("vy")),
+            ("change", "vy", -1),
+            ("if", ("cmp", "<", ("ypos",), -65),
+                ("sety", -65),
+                ("set", "vy", 0),
+                ("set", "auSol", 1))),
+        ("if", ("cmp", "=", V("auSol"), 1),
+            ("if", ("and",
+                ("cmp", "=", V("obstaclePresent"), 1),
+                ("and",
+                    ("cmp", "<", ("op", "-", V("obstacleX"), ("xpos",)), V("monGene")),
+                    ("cmp", ">", ("op", "-", V("obstacleX"), ("xpos",)), -20))),
+                ("set", "vy", 14),
+                ("set", "auSol", 0))),
+        ("if", ("touching", "Obstacle"),
+            ("replace", "fitness", V("monIndex"), V("mesPoints")),
+            ("change", "vivants", -1),
+            ("hide",),
+            ("deleteclone",))))
+
+# ---- IA : fin forcee (timeout de generation)
+bcasthat(IA, "tue", 460, 20,
+    ("replace", "fitness", V("monIndex"), V("mesPoints")),
+    ("change", "vivants", -1),
+    ("deleteclone",))
+
+# ---- IA : un obstacle passe
+bcasthat(IA, "passe", 460, 200,
+    ("change", "mesPoints", 1))
+
+# ---- Obstacle : spawner
+flaghat(OBS, 60, 20,
+    ("hide",),
+    ("forever",
+        ("waituntil", ("cmp", "=", V("obstaclePresent"), 0)),
+        ("cloneof", "_myself_"),
+        ("wait", 0.3)))
+
+# ---- Obstacle : vie d'un clone
+clonehat(OBS, 60, 260,
+    ("set", "compt\u00e9", 0),
+    ("goto", 260, -50),
+    ("show",),
+    ("set", "obstaclePresent", 1),
+    ("repeatuntil", ("cmp", "<", ("xpos",), -260),
+        ("changex", ("op", "*", V("vitesse"), -1)),
+        ("set", "obstacleX", ("xpos",)),
+        ("if", ("and",
+            ("cmp", "=", V("compt\u00e9"), 0),
+            ("cmp", "<", ("xpos",), -175)),
+            ("set", "compt\u00e9", 1),
+            ("broadcast", "passe"))),
+    ("set", "obstaclePresent", 0),
+    ("deleteclone",))
+
+# ---------------------------------------------------------------- assets
+BACKDROP = ('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" '
+            'viewBox="0 0 480 360"><rect width="480" height="360" fill="#bfe8ff"/>'
+            '<rect y="260" width="480" height="100" fill="#7ec850"/>'
+            '<rect y="256" width="480" height="6" fill="#5ba832"/></svg>')
+
+IA_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" '
+          'viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#ff7a2f" '
+          'stroke="#b34700" stroke-width="2"/><circle cx="8.5" cy="10" r="2" fill="#fff"/>'
+          '<circle cx="15.5" cy="10" r="2" fill="#fff"/></svg>')
+
+OBS_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="60" '
+           'viewBox="0 0 24 60"><rect x="2" y="1" width="20" height="58" rx="4" '
+           'fill="#2fa84f" stroke="#1c6b33" stroke-width="2"/></svg>')
+
+def asset(svg):
+    data = svg.encode("utf-8")
+    md5 = hashlib.md5(data).hexdigest()
+    return md5, md5 + ".svg", data
+
+md_bg, f_bg, d_bg = asset(BACKDROP)
+md_ia, f_ia, d_ia = asset(IA_SVG)
+md_ob, f_ob, d_ob = asset(OBS_SVG)
+
+# ---------------------------------------------------------------- targets json
+def costume(name, md5ext, cx, cy):
+    return {"assetId": md5ext.split(".")[0], "name": name, "md5ext": md5ext,
+            "dataFormat": "svg", "rotationCenterX": cx, "rotationCenterY": cy}
+
+def vars_dict(t):
+    return {vid(n): [n, v] for n, v in t.vars.items()}
+
+def lists_dict(t):
+    return {lid(n): [n, []] for n in t.lists}
+
+BROADCASTS = {BCAST[name]: BC_NAME[name] for name in BCAST}
+
+stage = {
+    "isStage": True, "name": "Stage",
+    "variables": vars_dict(STAGE), "lists": lists_dict(STAGE),
+    "broadcasts": BROADCASTS, "blocks": STAGE.blocks, "comments": {},
+    "currentCostume": 0, "costumes": [costume("arri\u00e8re-plan1", f_bg, 240, 180)],
+    "sounds": [], "volume": 100, "layerOrder": 0,
+    "tempo": 60, "videoTransparency": 50, "videoState": "on",
+    "textToSpeechLanguage": None,
+}
+
+ia = {
+    "isStage": False, "name": "IA",
+    "variables": vars_dict(IA), "lists": {}, "broadcasts": BROADCASTS,
+    "blocks": IA.blocks, "comments": {}, "currentCostume": 0,
+    "costumes": [costume("IA", f_ia, 12, 12)], "sounds": [], "volume": 100,
+    "layerOrder": 1, "visible": False, "x": -300, "y": 200, "size": 100,
+    "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
+}
+
+obs = {
+    "isStage": False, "name": "Obstacle",
+    "variables": vars_dict(OBS), "lists": {}, "broadcasts": BROADCASTS,
+    "blocks": OBS.blocks, "comments": {}, "currentCostume": 0,
+    "costumes": [costume("Obstacle", f_ob, 12, 30)], "sounds": [], "volume": 100,
+    "layerOrder": 2, "visible": False, "x": 300, "y": -50, "size": 100,
+    "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
+}
+
+monitors = []
+for idx, (vname, pos) in enumerate([(G, (5, 5)), ("record", (5, 39)),
+                                    ("vivants", (5, 73)), ("vitesse", (5, 107))]):
+    monitors.append({
+        "id": vid(vname), "mode": "default", "opcode": "data_variable",
+        "params": {"VARIABLE": vname}, "sprite": None, "value": 0,
+        "width": 0, "height": 0, "x": pos[0], "y": pos[1], "visible": True,
+        "sliderMin": 0, "sliderMax": 100, "isDiscrete": True,
+    })
+
+project = {
+    "targets": [stage, ia, obs],
+    "monitors": monitors,
+    "extensions": [],
+    "meta": {"semver": "3.0.0", "vm": "2.3.4", "agent": "Vibe Code"},
+}
+
+# ---------------------------------------------------------------- validation
+def validate(proj):
+    all_ids = set()
+    for tgt in proj["targets"]:
+        all_ids |= set(tgt["blocks"].keys())
+    for tgt in proj["targets"]:
+        for bid, b in tgt["blocks"].items():
+            for iname, val in b["inputs"].items():
+                kind = val[0]
+                if kind in (2, 3):
+                    assert val[1] in all_ids, (tgt["name"], bid, iname, val)
+                if kind == 3:
+                    assert val[2] in all_ids, (tgt["name"], bid, iname, val)
+            for stack in ("SUBSTACK", "SUBSTACK2"):
+                if stack in b["inputs"]:
+                    assert b["inputs"][stack][0] == 2
+            for fname, fv in b["fields"].items():
+                assert isinstance(fv, list) and len(fv) >= 1
+    print("validation OK — %d blocs" % sum(len(t["blocks"]) for t in proj["targets"]))
+
+validate(project)
+
+out = "ia_apprend_jouer_code_bh.sb3"
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    z.writestr("project.json", json.dumps(project, ensure_ascii=False))
+    z.writestr(f_bg, d_bg)
+    z.writestr(f_ia, d_ia)
+    z.writestr(f_ob, d_ob)
+print("ecrit:", out, os.path.getsize(out), "octets")
