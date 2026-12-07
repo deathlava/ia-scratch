@@ -59,8 +59,9 @@ meilleure IA franchit la ligne d'arrivée avec **plus de points que 1 + niveau**
 niveau augmente avec une bannière **⭐ NIVEAU SUPÉRIEUR !**, et :
 
 - la **vitesse** gagne +0,3 (en plus des +0,2 par génération, plafond 12)
-- au **niveau 2+** : obstacles **gros** (cactus 30 % plus grands) apparaissent
-- au **niveau 3+** : parcours plus variés (types d'obstacles mélangés)
+- au **niveau 2+** : parcours plus variés (types d'obstacles mélangés)
+- les niveaux restent toujours **franchissables** : espacement minimum garanti entre
+  obstacles (jamais de mur impossible à sauter)
 
 Chaque niveau est **tiré au hasard une seule fois** au début de la génération : type
 d'obstacle, position fixe de chaque événement (répartis sur l'écran), taille des cactus,
@@ -68,7 +69,7 @@ hauteur des îles. **Rien ne bouge** : les obstacles restent à leur place toute
 génération (sélection équitable — tout le monde court le même monde fixe). Le niveau se
 termine quand **tous les bots sont morts** ou que **le dernier a franchi la ligne
 d'arrivée** — puis un nouveau niveau est généré, avec de plus en plus d'événements
-(4 + niveau, plafond 8) et des bots plus rapides.
+(4 + niveau, plafond 6, espacement garanti) et des bots plus rapides.
 
 ## 📊 Les stats (avec graphique !)
 
@@ -126,10 +127,11 @@ Chaque IA possède **2 gènes** :
 - **gène recul** : si l'obstacle est encore plus près, elle **recule à gauche** d'abord
   (prise d'élan) avant de sauter
 
-- **Génération 1** : les bots sont **presque incapables de bouger** — l'apprentissage
-  n'est qu'à **30 %** : la plupart hésitent, font des pas de travers, sautent dans le vide
-  ou foncent dans le premier obstacle. 😵
-- L'**apprentissage** monte à chaque génération (+15 %) : à la génération 6, les bots ne
+- **Génération 1** : les bots sont **presque incapables de bouger** et **ne savent pas
+  ce qu'ils doivent faire** — leurs gènes sont **totalement aléatoires** et l'apprentissage
+  n'est qu'à **15 %** : la plupart hésitent sur place, font des pas de travers, sautent
+  dans le vide ou foncent dans le premier obstacle. 😵
+- L'**apprentissage** monte à chaque génération (+10 %) : à la génération 9, les bots ne
   font plus n'importe quoi et n'écoutent que leurs gènes (le compteur **apprentissage**
   s'affiche en jeu).
 - Chaque bot accumule sa **récompense** : +1 par obstacle dépassé, bonus à l'arrivée,
