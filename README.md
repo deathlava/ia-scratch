@@ -6,8 +6,8 @@ cons au départ apprend toute seule, par **générations successives** et par
 [Code BH](https://www.youtube.com/@codebh).
 
 C'est un **platformeur à niveaux auto-générés** avec un **monde statique** : à chaque
-génération, le niveau est généré tout seul **une seule fois** (obstacles immobiles,
-cactus géants, îles flottantes à des hauteurs aléatoires) et **tous les bots courent
+génération, le niveau est généré tout seul **une seule fois** (obstacles immobiles —
+**cactus, rochers et buissons** —, îles flottantes à des hauteurs aléatoires) et **tous les bots courent
 exactement le même niveau**. Ce sont **les IA qui se déplacent elles-mêmes** : elles
 courent vers la droite, **reculent à gauche** pour prendre de l'élan et sautent par-dessus
 les obstacles (les îles flottantes sont décoratives). Le niveau change dès que
@@ -153,7 +153,8 @@ population enchaîne sauts et prises d'élan — les bots cons sont devenus des 
   au début), les 2 gènes et la décision avancer / reculer / sauter (les bots bougent
   **droite et gauche** tout seuls)
 - `Obstacle` : le **générateur de niveau statique** (pose tout le niveau d'un coup à des
-  positions fixes au début de chaque génération) + spawner à **slots** (6 obstacles maximum)
+  positions fixes au début de chaque génération) + spawner à **slots** (6 obstacles maximum,
+  3 looks : cactus / rocher / buisson)
 - `Pop` : les récompenses visuelles (**+1 ⭐**, **✗**, **🏁 ARRIVÉE !**, **🧬 SÉLECTION −50%**)
 - `Point` : les points du **graphique** de récompense (1 clone = 1 génération)
 - `Plateforme` : les îles flottantes immobiles (décor : les IA ne peuvent pas atterrir

@@ -322,7 +322,7 @@ for n in ["g\u00e9n\u00e9ration", "record", "vitesse", "vivants", "indexClones",
           "niveau", "tailleObstacle", "niveauFini", "jLoc2", "xSpawn",
           "ecranStats", "graphI", "graphX", "graphY", "apprentissage",
           "force saut", "gravit\u00e9", "bonus arriv\u00e9e", "p\u00e9nalit\u00e9", "taille obs",
-          "nbSurv", "worstFit", "worstI", "survivants",
+          "nbSurv", "worstFit", "worstI", "survivants", "typeObstacle",
           "g\u00e8ne du meilleur", "g\u00e8ne recul"]:
     STAGE.addvar(n)
 for n in ["genes", "genesB", "fitness", "slotX", "slotVivant", "platX", "platY",
@@ -339,7 +339,7 @@ for n in ["monSlot", "monY"]:
 for n in ["estClone", "nuageV"]:
     NUAGE.addvar(n)
 for n in ["monSlot", "iLoc", "jLoc", "maGen", "typeTmp",
-          "tailleTmp", "nbEv"]:
+          "tailleTmp", "nbEv", "monType"]:
     OBS.addvar(n)
 for n in ["estClone"]:
     POINT.addvar(n)
@@ -892,6 +892,7 @@ bcasthat(OBS, "nouveauNiveau", 60, 20,
                 ("if", ("cmp", ">", V("slotIdx"), 0),
                     ("replace", "slotVivant", V("slotIdx"), 1),
                     ("set", "tailleObstacle", ("item", "lvlTaille", V("iLoc"))),
+                    ("set", "typeObstacle", ("item", "lvlType", V("iLoc"))),
                     ("cloneof", "_myself_"))))),
     ("if", ("or",
         ("cmp", "=", V("d\u00e9marr\u00e9"), 0),
@@ -905,10 +906,14 @@ bcasthat(OBS, "nouveauNiveau", 60, 20,
 clonehat(OBS, 60, 900,
     ("set", "monSlot", V("slotIdx")),
     ("set", "maTaille", V("tailleObstacle")),
+    ("set", "monType", V("typeObstacle")),
     ("ifelse", ("cmp", ">", V("monSlot"), 0),
         [("goto", V("xSpawn"), ("op", "+", -80,
             ("op", "/", ("op", "*", 30, V("maTaille")), 100))),
          ("setsize", V("maTaille")),
+         ("if", ("cmp", "=", V("monType"), 1), ("costume", "cactus")),
+         ("if", ("cmp", "=", V("monType"), 2), ("costume", "rocher")),
+         ("if", ("cmp", "=", V("monType"), 3), ("costume", "buisson")),
          ("show",),
          ("replace", "slotX", V("monSlot"), V("xSpawn"))],
         [("deleteclone",)]))
@@ -1111,6 +1116,20 @@ POP_SEL_SVG = svg(200, 46,
     '<text x="97" y="28" font-family="sans-serif" font-size="18" font-weight="bold" '
     'fill="#ffffff" text-anchor="middle">\U0001f9ec S\u00c9LECTION -50%</text>')
 
+ROCHER_SVG = svg(24, 60,
+    '<ellipse cx="12" cy="40" rx="10" ry="17" fill="#9aa3ad" stroke="#5b6470" stroke-width="2"/>'
+    '<ellipse cx="8" cy="33" rx="3.5" ry="4" fill="#c3cbd4" opacity="0.8"/>'
+    '<ellipse cx="15" cy="46" rx="4" ry="3" fill="#7d8791" opacity="0.7"/>'
+    '<ellipse cx="12" cy="55" rx="10" ry="4" fill="#6b7480"/>')
+
+BUISSON_SVG = svg(24, 60,
+    '<ellipse cx="12" cy="48" rx="11" ry="11" fill="#3f9d3a" stroke="#256b22" stroke-width="2"/>'
+    '<ellipse cx="5" cy="51" rx="6" ry="7" fill="#4fb348" stroke="#256b22" stroke-width="2"/>'
+    '<ellipse cx="19" cy="51" rx="6" ry="7" fill="#4fb348" stroke="#256b22" stroke-width="2"/>'
+    '<circle cx="9" cy="46" r="1.8" fill="#e34b4b"/>'
+    '<circle cx="15" cy="52" r="1.8" fill="#e34b4b"/>'
+    '<circle cx="12" cy="42" r="1.8" fill="#e34b4b"/>')
+
 POINT_SVG = svg(10, 10,
     '<circle cx="5" cy="5" r="3.6" fill="#ffb03a" stroke="#a85e00" stroke-width="1.6"/>')
 
@@ -1135,13 +1154,16 @@ md_pp, f_pp, d_pp = asset(POP_PLUS_SVG)
 md_pc, f_pc, d_pc = asset(POP_CROIX_SVG)
 md_pa, f_pa, d_pa = asset(POP_ARR_SVG)
 md_ps, f_ps, d_ps = asset(POP_SEL_SVG)
+md_ro, f_ro, d_ro = asset(ROCHER_SVG)
+md_bu, f_bu, d_bu = asset(BUISSON_SVG)
 md_pt, f_pt, d_pt = asset(POINT_SVG)
 
 ALL_ASSETS = [(f_bg, d_bg), (f_jeu, d_jeu), (f_stats, d_stats), (f_ia, d_ia),
               (f_ob, d_ob), (f_play, d_play), (f_statbtn, d_statbtn),
               (f_back, d_back), (f_opt, d_opt), (f_cloud, d_cloud),
               (f_band, d_band), (f_plat, d_plat), (f_pp, d_pp), (f_pc, d_pc),
-              (f_pa, d_pa), (f_ps, d_ps), (f_pt, d_pt)]
+              (f_pa, d_pa), (f_ps, d_ps), (f_ro, d_ro), (f_bu, d_bu),
+              (f_pt, d_pt)]
 
 # ---------------------------------------------------------------- targets json
 def costume(name, md5ext, cx, cy):
@@ -1182,7 +1204,9 @@ obs = {
     "isStage": False, "name": "Obstacle",
     "variables": vars_dict(OBS), "lists": {}, "broadcasts": BROADCASTS,
     "blocks": OBS.blocks, "comments": {}, "currentCostume": 0,
-    "costumes": [costume("Obstacle", f_ob, 12, 30)], "sounds": [], "volume": 100,
+    "costumes": [costume("cactus", f_ob, 12, 30),
+                 costume("rocher", f_ro, 12, 30),
+                 costume("buisson", f_bu, 12, 30)], "sounds": [], "volume": 100,
     "layerOrder": 3, "visible": False, "x": 300, "y": -50, "size": 100,
     "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
 }
