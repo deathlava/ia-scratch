@@ -145,6 +145,9 @@ def comp_stmt(t, node, prev_id):
         fill_input(t, bid, "ITEM", node[3])
     elif tag == "deleteall":
         bid = add_block(t, "data_deletealloflist", fields={"LIST": [node[1], lid(node[1])]})
+    elif tag == "delete":
+        bid = add_block(t, "data_deleteoflist", fields={"LIST": [node[1], lid(node[1])]})
+        fill_input(t, bid, "INDEX", node[2])
     elif tag == "goto":
         bid = add_block(t, "motion_gotoxy")
         fill_input(t, bid, "X", node[1])
@@ -257,13 +260,14 @@ OBS = Target("Obstacle")
 
 for n in ["g\u00e9n\u00e9ration", "record", "vitesse", "vivants", "indexClones",
           "obstaclePresent", "obstacleX", "geneTmp", "i", "maxFit", "bestI",
-          "meilleurGene"]:
+          "meilleurGene", "dernierT0", "xVague"]:
     STAGE.addvar(n)
-for n in ["genes", "fitness"]:
+for n in ["genes", "fitness", "vagues"]:
     STAGE.addlist(n)
 for n in ["vy", "monGene", "monIndex", "mesPoints", "auSol"]:
     IA.addvar(n)
-OBS.addvar("compt\u00e9")
+for n in ["compt\u00e9", "monT0", "iLoc"]:
+    OBS.addvar(n)
 
 G = "g\u00e9n\u00e9ration"
 
@@ -339,38 +343,74 @@ clonehat(IA, 60, 20,
             ("deleteclone",))))
 
 # ---- IA : fin forcee (timeout de generation)
+# garde-fou : les sprites originaux (monIndex = 0) ne touchent a rien
 bcasthat(IA, "tue", 460, 20,
-    ("replace", "fitness", V("monIndex"), V("mesPoints")),
-    ("change", "vivants", -1),
+    ("if", ("cmp", ">", V("monIndex"), 0),
+        ("replace", "fitness", V("monIndex"), V("mesPoints")),
+        ("change", "vivants", -1)),
     ("deleteclone",))
 
 # ---- IA : un obstacle passe
 bcasthat(IA, "passe", 460, 200,
     ("change", "mesPoints", 1))
 
-# ---- Obstacle : spawner
+# ---- Obstacle : spawner (vagues continues, toutes les 1,5 s)
 flaghat(OBS, 60, 20,
     ("hide",),
+    ("deleteall", "vagues"),
     ("forever",
-        ("waituntil", ("cmp", "=", V("obstaclePresent"), 0)),
+        ("set", "dernierT0", ("timer",)),
+        ("addlist", "vagues", V("dernierT0")),
         ("cloneof", "_myself_"),
-        ("wait", 0.3)))
+        ("wait", 1.5)))
+
+# ---- Obstacle : calcul de l'obstacle le plus proche devant les IA
+# x d'une vague = 260 - vitesse * 30 * (timer - instant de spawn)  (30 fps)
+flaghat(OBS, 60, 300,
+    ("forever",
+        ("set", "i", 1),
+        ("set", "obstacleX", 1000),
+        ("set", "obstaclePresent", 0),
+        ("repeat", ("length", "vagues"),
+            ("set", "xVague", ("op", "-", 260,
+                ("op", "*", V("vitesse"),
+                    ("op", "*", 30, ("op", "-", ("timer",), ("item", "vagues", V("i"))))))),
+            ("if", ("and",
+                ("cmp", ">", V("xVague"), -200),
+                ("cmp", "<", V("xVague"), V("obstacleX"))),
+                ("set", "obstacleX", V("xVague")),
+                ("set", "obstaclePresent", 1)),
+            ("change", "i", 1))))
 
 # ---- Obstacle : vie d'un clone
-clonehat(OBS, 60, 260,
+def nettoie_vague():
+    return (
+        ("set", "iLoc", 1),
+        ("repeat", ("length", "vagues"),
+            ("if", ("cmp", "=", ("item", "vagues", V("iLoc")), V("monT0")),
+                ("delete", "vagues", V("iLoc"))),
+            ("change", "iLoc", 1)))
+
+OBS_CLONE_STMTS = (
     ("set", "compt\u00e9", 0),
+    ("set", "monT0", V("dernierT0")),
     ("goto", 260, -50),
     ("show",),
-    ("set", "obstaclePresent", 1),
     ("repeatuntil", ("cmp", "<", ("xpos",), -260),
         ("changex", ("op", "*", V("vitesse"), -1)),
-        ("set", "obstacleX", ("xpos",)),
         ("if", ("and",
             ("cmp", "=", V("compt\u00e9"), 0),
             ("cmp", "<", ("xpos",), -175)),
             ("set", "compt\u00e9", 1),
             ("broadcast", "passe"))),
-    ("set", "obstaclePresent", 0),
+) + nettoie_vague() + (("deleteclone",),)
+
+clonehat(OBS, 60, 560, *OBS_CLONE_STMTS)
+
+# ---- Obstacle : fin forcee (timeout de generation)
+# garde-fou : l'original (monT0 = 0) ne nettoie rien
+bcasthat(OBS, "tue", 460, 20,
+    ("if", ("cmp", ">", V("monT0"), 0),) + nettoie_vague(),
     ("deleteclone",))
 
 # ---------------------------------------------------------------- assets
