@@ -338,7 +338,7 @@ for n in ["monSlot", "monY", "monX"]:
 for n in ["estClone", "nuageV"]:
     NUAGE.addvar(n)
 for n in ["monSlot", "iLoc", "jLoc", "maGen", "typeTmp",
-          "tailleTmp", "nbEv", "monType", "monX"]:
+          "tailleTmp", "nbEv", "monType", "monX", "xPrev", "pousse"]:
     OBS.addvar(n)
 for n in ["estClone"]:
     POINT.addvar(n)
@@ -694,6 +694,11 @@ clonehat(IA, 60, 20,
         ("if", ("cmp", ">", V("monX"), V("leaderX")),
             ("set", "leaderX", V("monX"))),
         ("setx", ("op", "-", V("monX"), V("cameraX"))),
+        ("ifelse", ("cmp", ">", V("vy"), 0),
+            [("setsize", 112)],
+            [("ifelse", ("cmp", "<", V("vy"), 0),
+                [("setsize", 90)],
+                [("setsize", 100)])]),
         ("set", "ptsTmp", 0),
         compte_slot(1), compte_slot(2), compte_slot(3),
         compte_slot(4), compte_slot(5), compte_slot(6),
@@ -738,6 +743,10 @@ for BTN, action in ((BTN_PLAY, "lancerJeu"), (BTN_STATS, "voirStats"),
     backdrophat(BTN, "Jeu", 60, 180, ("hide",))
     backdrophat(BTN, "Stats", 60, 260, ("hide",))
     clickedhat(BTN, 60, 340, ("broadcast", action))
+    flaghat(BTN, 60, 420,
+        ("forever", ("ifelse", ("touching", "_mouse_"),
+            [("setsize", 108)],
+            [("setsize", 100)])))
 
 flaghat(BTN_BACK, 60, 20,
     ("if", ("cmp", "=", V("d\u00e9marr\u00e9"), 0), ("hide",)),
@@ -746,6 +755,10 @@ backdrophat(BTN_BACK, "Menu", 60, 100, ("hide",))
 backdrophat(BTN_BACK, "Jeu", 60, 180, ("show",))
 backdrophat(BTN_BACK, "Stats", 60, 260, ("show",))
 clickedhat(BTN_BACK, 60, 340, ("broadcast", "retourMenu"))
+flaghat(BTN_BACK, 60, 420,
+    ("forever", ("ifelse", ("touching", "_mouse_"),
+        [("setsize", 108)],
+        [("setsize", 100)])))
 
 # ---- Nuages : decore qui defile en parallaxe (vitesse liee au jeu)
 flaghat(NUAGE, 60, 20, ("hide",), ("set", "estClone", 0))
@@ -897,16 +910,21 @@ def etape_niveau():
             ("op", "+", ("op", "*",
                 ("op", "/", 4000, ("op", "+", V("nbEv"), 1)),
                 ("op", "-", V("iLoc"), 1)),
-                ("rand", -8, 8)))),
+                ("rand", -130, 170)))),
+        ("if", ("cmp", "<", V("xSpawn"), ("op", "+", V("xPrev"), 70)),
+            ("set", "xSpawn", ("op", "+", V("xPrev"), 70))),
+        ("if", ("cmp", ">", V("xSpawn"), 4350),
+            ("set", "xSpawn", 4350)),
+        ("set", "xPrev", V("xSpawn")),
         ("set", "typeTmp", ("rand", 1, 4)),
-        ("if", ("and", ("cmp", "<", V("typeTmp"), 4), ("cmp", "=", V("niveau"), 1)),
-            ("set", "typeTmp", 1)),
-        ("if", ("and", ("cmp", "=", V("typeTmp"), 3), ("cmp", "<", V("niveau"), 3)),
-            ("set", "typeTmp", 1)),
+        ("set", "tailleTmp", ("op", "+", V(TOBS), ("rand", -20, 20))),
+        ("if", ("cmp", ">", V("tailleTmp"), 135),
+            ("set", "tailleTmp", 135)),
+        ("if", ("cmp", "<", V("tailleTmp"), 70),
+            ("set", "tailleTmp", 70)),
         ("addlist", "lvlType", V("typeTmp")),
         ("addlist", "lvlD", V("xSpawn")),
-        ("addlist", "lvlHaut", ("rand", -20, 10)),
-        ("set", "tailleTmp", V(TOBS)),
+        ("addlist", "lvlHaut", ("rand", -52, 5)),
         ("addlist", "lvlTaille", V("tailleTmp")))
 
 bcasthat(OBS, "nouveauNiveau", 60, 20,
@@ -915,10 +933,11 @@ bcasthat(OBS, "nouveauNiveau", 60, 20,
     ("deleteall", "lvlD"),
     ("deleteall", "lvlHaut"),
     ("deleteall", "lvlTaille"),
-    ("set", "nbEv", 4),
-    ("change", "nbEv", V("niveau")),
-    ("if", ("cmp", ">", V("nbEv"), 6),
-        ("set", "nbEv", 6)),
+    ("set", "nbEv", 2),
+    ("change", "nbEv", ("op", "*", V("niveau"), 2)),
+    ("if", ("cmp", ">", V("nbEv"), 14),
+        ("set", "nbEv", 14)),
+    ("set", "xPrev", -1000),
     ("set", "iLoc", 0),
     ("repeatuntil", ("cmp", ">", V("iLoc"), V("nbEv")),
         ("change", "iLoc", 1),
@@ -959,16 +978,24 @@ clonehat(OBS, 60, 900,
     ("set", "maTaille", V("tailleObstacle")),
     ("set", "monType", V("typeObstacle")),
     ("set", "monX", V("xSpawn")),
+    ("set", "pousse", 15),
     ("ifelse", ("cmp", ">", V("monSlot"), 0),
         [("goto", ("op", "-", V("monX"), V("cameraX")), ("op", "+", -80,
             ("op", "/", ("op", "*", 30, V("maTaille")), 100))),
-         ("setsize", V("maTaille")),
+         ("setsize", 15),
          ("if", ("cmp", "=", V("monType"), 1), ("costume", "cactus")),
          ("if", ("cmp", "=", V("monType"), 2), ("costume", "rocher")),
          ("if", ("cmp", "=", V("monType"), 3), ("costume", "buisson")),
          ("show",),
          ("replace", "slotX", V("monSlot"), V("monX")),
-         ("forever", ("setx", ("op", "-", V("monX"), V("cameraX"))))],
+         ("forever",
+             ("setx", ("op", "-", V("monX"), V("cameraX"))),
+             ("if", ("cmp", "<", V("pousse"), 100),
+                 ("change", "pousse", 25)),
+             ("if", ("cmp", ">", V("pousse"), 100),
+                 ("set", "pousse", 100)),
+             ("setsize", ("op", "/",
+                 ("op", "*", V("maTaille"), V("pousse")), 100)))],
         [("deleteclone",)]))
 
 # ---- Obstacle : fin forcee (timeout de generation)
@@ -1014,156 +1041,173 @@ def svg(w, h, body):
             'viewBox="0 0 %d %d">%s</svg>' % (w, h, w, h, body))
 
 IA_SVG = svg(26, 26,
-    '<circle cx="13" cy="13" r="11.5" fill="#ffb03a" stroke="#a85e00" stroke-width="2"/>'
-    '<circle cx="13" cy="13" r="11.5" fill="none" stroke="#a85e00" stroke-width="2"/>'
-    '<circle cx="9" cy="11" r="3" fill="#ffffff"/><circle cx="17" cy="11" r="3" fill="#ffffff"/>'
-    '<circle cx="9.8" cy="11.5" r="1.4" fill="#222222"/><circle cx="17.8" cy="11.5" r="1.4" fill="#222222"/>'
-    '<path d="M 9 17 Q 13 20 17 17" stroke="#a85e00" stroke-width="1.6" fill="none" stroke-linecap="round"/>'
-    '<ellipse cx="6" cy="6" rx="2.5" ry="1.4" fill="#ffe08a" opacity="0.8"/>')
+    '<polygon points="6,5 8,0.5 10,4.5" fill="#e63946" stroke="#7a1020" stroke-width="1"/>'
+    '<polygon points="16,4.5 18,0.5 20,5" fill="#e63946" stroke="#7a1020" stroke-width="1"/>'
+    '<circle cx="13" cy="13.5" r="11" fill="#f5efe6" stroke="#1a070b" stroke-width="2"/>'
+    '<circle cx="9" cy="11.5" r="3.2" fill="#ff2e2e"/><circle cx="17" cy="11.5" r="3.2" fill="#ff2e2e"/>'
+    '<circle cx="9.5" cy="12" r="1.5" fill="#1a070b"/><circle cx="17.5" cy="12" r="1.5" fill="#1a070b"/>'
+    '<path d="M 8 17 Q 13 22 18 17" stroke="#1a070b" stroke-width="1.8" fill="none" stroke-linecap="round"/>'
+    '<line x1="10" y1="17.5" x2="10" y2="19.8" stroke="#1a070b" stroke-width="1.2"/>'
+    '<line x1="13" y1="18.5" x2="13" y2="20.5" stroke="#1a070b" stroke-width="1.2"/>'
+    '<line x1="16" y1="17.5" x2="16" y2="19.8" stroke="#1a070b" stroke-width="1.2"/>'
+    '<ellipse cx="6.5" cy="7" rx="2.2" ry="1.2" fill="#ffffff" opacity="0.85"/>')
 
 OBS_SVG = svg(24, 60,
-    '<rect x="2" y="1" width="20" height="58" rx="6" fill="#2fa84f" stroke="#1c6b33" stroke-width="2"/>'
-    '<rect x="-6" y="22" width="10" height="5" rx="2.5" fill="#2fa84f" stroke="#1c6b33" stroke-width="1.5"/>'
-    '<rect x="-6" y="18" width="5" height="9" rx="2.5" fill="#2fa84f" stroke="#1c6b33" stroke-width="1.5"/>'
-    '<rect x="20" y="14" width="10" height="5" rx="2.5" fill="#2fa84f" stroke="#1c6b33" stroke-width="1.5"/>'
-    '<rect x="25" y="10" width="5" height="9" rx="2.5" fill="#2fa84f" stroke="#1c6b33" stroke-width="1.5"/>'
-    '<line x1="7" y1="8" x2="7" y2="14" stroke="#1c6b33" stroke-width="1"/>'
-    '<line x1="14" y1="20" x2="14" y2="26" stroke="#1c6b33" stroke-width="1"/>'
-    '<line x1="8" y1="34" x2="8" y2="40" stroke="#1c6b33" stroke-width="1"/>'
-    '<line x1="15" y1="46" x2="15" y2="52" stroke="#1c6b33" stroke-width="1"/>'
-    '<ellipse cx="12" cy="58" rx="11" ry="2.5" fill="#1c6b33" opacity="0.35"/>')
+    '<polygon points="4,58 7,4 12,1 17,5 20,58" fill="#3a1118" stroke="#1a070b" stroke-width="2"/>'
+    '<polygon points="7,4 12,1 17,5 12,8" fill="#571b26" stroke="#1a070b" stroke-width="1"/>'
+    '<polyline points="9,14 12,18 10,24 13,30" stroke="#ff4d4d" stroke-width="1.6" fill="none" stroke-linecap="round"/>'
+    '<polyline points="15,20 13,26 16,34 14,42" stroke="#ff4d4d" stroke-width="1.4" fill="none" stroke-linecap="round"/>'
+    '<polygon points="-5,26 4,22 4,30" fill="#3a1118" stroke="#1a070b" stroke-width="1.5"/>'
+    '<polygon points="24,16 20,13 20,20" fill="#3a1118" stroke="#1a070b" stroke-width="1.5"/>'
+    '<ellipse cx="12" cy="58" rx="11" ry="2.5" fill="#ff4d4d" opacity="0.3"/>')
 
 MENU_BG = svg(480, 360,
     '<defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">'
-    '<stop offset="0" stop-color="#141b33"/><stop offset="0.6" stop-color="#2b2d5e"/>'
-    '<stop offset="1" stop-color="#6b3fa0"/></linearGradient></defs>'
+    '<stop offset="0" stop-color="#1a0508"/><stop offset="0.55" stop-color="#4a0d18"/>'
+    '<stop offset="1" stop-color="#7a1626"/></linearGradient></defs>'
     '<rect width="480" height="360" fill="url(#g1)"/>'
-    '<circle cx="410" cy="60" r="26" fill="#fff3c4" opacity="0.9"/>'
-    '<circle cx="400" cy="54" r="26" fill="#2b2d5e"/>'
-    '<circle cx="60" cy="50" r="1.6" fill="#ffffff"/><circle cx="130" cy="90" r="1.2" fill="#ffffff"/>'
-    '<circle cx="220" cy="40" r="1.8" fill="#ffffff"/><circle cx="320" cy="120" r="1.2" fill="#ffffff"/>'
-    '<circle cx="90" cy="150" r="1.4" fill="#ffffff"/><circle cx="380" cy="170" r="1.6" fill="#ffffff"/>'
-    '<circle cx="180" cy="190" r="1.2" fill="#ffffff"/>'
-    '<polygon points="-20,300 90,210 200,300" fill="#1f2347"/>'
-    '<polygon points="150,300 280,190 420,300" fill="#262a52"/>'
-    '<rect y="296" width="480" height="64" fill="#141828"/>'
-    '<text x="243" y="88" font-family="sans-serif" font-size="36" font-weight="bold" '
-    'fill="#000000" opacity="0.4" text-anchor="middle">IA APPREND</text>'
-    '<text x="240" y="85" font-family="sans-serif" font-size="36" font-weight="bold" '
-    'fill="#ffffff" text-anchor="middle">IA APPREND</text>'
-    '<text x="240" y="122" font-family="sans-serif" font-size="30" font-weight="bold" '
-    'fill="#ffb03a" text-anchor="middle">\u00c0 JOUER \U0001F916</text>'
-    '<text x="240" y="158" font-family="sans-serif" font-size="14" fill="#c9d4ff" '
-    'text-anchor="middle">Des robots tr\u00e8s cons au d\u00e9part qui deviennent des champions</text>'
-    '<text x="240" y="178" font-family="sans-serif" font-size="13" fill="#8f9bd0" '
-    'text-anchor="middle">obstacles immobiles \u2022 les robots courent, reculent et sautent tout seuls</text>'
-    '<text x="240" y="330" font-family="sans-serif" font-size="13" fill="#8f9bd0" '
-    'text-anchor="middle">Astuce : Maj + drapeau vert = mode turbo (\u00e9volution 5\u00d7 plus rapide)</text>'
-    '<text x="240" y="255" font-family="sans-serif" font-size="13" font-weight="bold" '
-    'fill="#ffe08a" text-anchor="middle">\u25b6 Appuie d&apos;abord sur le drapeau vert !</text>')
+    '<circle cx="80" cy="70" r="34" fill="#ff3b3b" opacity="0.25"/>'
+    '<circle cx="80" cy="70" r="24" fill="#ff5540"/>'
+    '<circle cx="72" cy="62" r="20" fill="#7a1626"/>'
+    '<polygon points="360,58 364.7,72 379,72 367.5,80.8 372,95 360,86.2 348,95 352.5,80.8 341,72 355.3,72" '
+    'fill="#f4c430" stroke="#a8821a" stroke-width="1"/>'
+    '<circle cx="60" cy="150" r="1.6" fill="#ffb3b3"/><circle cx="130" cy="120" r="1.2" fill="#ffb3b3"/>'
+    '<circle cx="220" cy="95" r="1.8" fill="#ffb3b3"/><circle cx="320" cy="140" r="1.2" fill="#ffb3b3"/>'
+    '<circle cx="150" cy="200" r="1.4" fill="#ffb3b3"/><circle cx="420" cy="180" r="1.6" fill="#ffb3b3"/>'
+    '<rect x="20" y="200" width="40" height="100" fill="#120309"/>'
+    '<rect x="380" y="190" width="55" height="110" fill="#120309"/>'
+    '<rect x="440" y="215" width="40" height="85" fill="#16040a"/>'
+    '<rect x="150" y="130" width="180" height="170" fill="#1d060c" stroke="#0d0205" stroke-width="2"/>'
+    '<polygon points="150,130 240,70 330,130" fill="#240811" stroke="#0d0205" stroke-width="2"/>'
+    '<rect x="228" y="86" width="24" height="50" fill="#240811" stroke="#0d0205" stroke-width="2"/>'
+    '<rect x="165" y="150" width="14" height="18" fill="#f4c430" opacity="0.9"/>'
+    '<rect x="200" y="150" width="14" height="18" fill="#f4c430" opacity="0.75"/>'
+    '<rect x="266" y="150" width="14" height="18" fill="#f4c430" opacity="0.85"/>'
+    '<rect x="300" y="150" width="14" height="18" fill="#f4c430" opacity="0.6"/>'
+    '<rect x="165" y="195" width="14" height="18" fill="#f4c430" opacity="0.7"/>'
+    '<rect x="300" y="195" width="14" height="18" fill="#f4c430" opacity="0.8"/>'
+    '<rect x="232" y="255" width="18" height="45" fill="#0d0205"/>'
+    '<text x="240" y="118" font-family="sans-serif" font-size="24" font-weight="bold" fill="#ff4fa3" '
+    'opacity="0.55" text-anchor="middle">IA HOTEL</text>'
+    '<text x="240" y="116" font-family="sans-serif" font-size="24" font-weight="bold" fill="#ff8fc0" '
+    'text-anchor="middle">IA HOTEL</text>'
+    '<rect y="296" width="480" height="64" fill="#120309"/>'
+    '<text x="243" y="263" font-family="sans-serif" font-size="36" font-weight="bold" '
+    'fill="#000000" opacity="0.5" text-anchor="middle">IA APPREND</text>'
+    '<text x="240" y="260" font-family="sans-serif" font-size="36" font-weight="bold" '
+    'fill="#f5efe6" text-anchor="middle">IA APPREND</text>'
+    '<text x="240" y="292" font-family="sans-serif" font-size="26" font-weight="bold" '
+    'fill="#f4c430" text-anchor="middle">\u00c0 JOUER \U0001F916</text>'
+    '<text x="240" y="326" font-family="sans-serif" font-size="12" fill="#d98a9d" '
+    'text-anchor="middle">Des d\u00e9mons tr\u00e8s cons au d\u00e9part qui deviennent des champions</text>'
+    '<text x="240" y="346" font-family="sans-serif" font-size="12" fill="#f4c430" '
+    'text-anchor="middle">\u25b6 Appuie d&apos;abord sur le drapeau vert \u2022 Maj + drapeau = mode turbo</text>')
 
 JEU_BG = svg(480, 360,
     '<defs><linearGradient id="g2" x1="0" y1="0" x2="0" y2="1">'
-    '<stop offset="0" stop-color="#7ec8ff"/><stop offset="1" stop-color="#d9f2ff"/></linearGradient>'
+    '<stop offset="0" stop-color="#2b0a14"/><stop offset="0.7" stop-color="#5c1220"/>'
+    '<stop offset="1" stop-color="#7a1f2b"/></linearGradient>'
     '<linearGradient id="g3" x1="0" y1="0" x2="0" y2="1">'
-    '<stop offset="0" stop-color="#8ede6a"/><stop offset="1" stop-color="#5aa832"/></linearGradient></defs>'
+    '<stop offset="0" stop-color="#33121a"/><stop offset="1" stop-color="#150409"/></linearGradient></defs>'
     '<rect width="480" height="360" fill="url(#g2)"/>'
-    '<circle cx="420" cy="52" r="24" fill="#ffe27a"/>'
-    '<circle cx="420" cy="52" r="31" fill="#ffe27a" opacity="0.35"/>'
-    '<polygon points="-30,262 70,190 170,262" fill="#b7d9a8"/>'
-    '<polygon points="110,262 230,170 360,262" fill="#a4cc93"/>'
-    '<polygon points="300,262 400,196 500,262" fill="#b7d9a8"/>'
-    '<ellipse cx="110" cy="70" rx="34" ry="12" fill="#ffffff" opacity="0.85"/>'
-    '<ellipse cx="140" cy="62" rx="24" ry="10" fill="#ffffff" opacity="0.85"/>'
-    '<ellipse cx="330" cy="110" rx="28" ry="10" fill="#ffffff" opacity="0.7"/>'
+    '<circle cx="420" cy="52" r="30" fill="#ff5540" opacity="0.3"/>'
+    '<circle cx="420" cy="52" r="22" fill="#ff3b3b"/>'
+    '<circle cx="413" cy="46" r="18" fill="#5c1220"/>'
+    '<polygon points="-30,262 60,185 130,225 190,175 260,262" fill="#1d0810"/>'
+    '<polygon points="170,262 260,180 330,230 400,190 500,262" fill="#2b0f18"/>'
     '<rect y="258" width="480" height="102" fill="url(#g3)"/>'
-    '<rect y="258" width="480" height="6" fill="#3f7d22"/>'
-    '<line x1="40" y1="300" x2="70" y2="300" stroke="#4f9630" stroke-width="3" stroke-linecap="round"/>'
-    '<line x1="180" y1="330" x2="215" y2="330" stroke="#4f9630" stroke-width="3" stroke-linecap="round"/>'
-    '<line x1="330" y1="295" x2="365" y2="295" stroke="#4f9630" stroke-width="3" stroke-linecap="round"/>'
-    '<line x1="420" y1="340" x2="450" y2="340" stroke="#4f9630" stroke-width="3" stroke-linecap="round"/>')
+    '<rect y="258" width="480" height="6" fill="#7a1f2b"/>'
+    '<line x1="40" y1="300" x2="70" y2="300" stroke="#ff4d4d" stroke-width="2.5" stroke-linecap="round" opacity="0.7"/>'
+    '<line x1="180" y1="330" x2="215" y2="330" stroke="#ff4d4d" stroke-width="2.5" stroke-linecap="round" opacity="0.7"/>'
+    '<line x1="330" y1="295" x2="365" y2="295" stroke="#ff4d4d" stroke-width="2.5" stroke-linecap="round" opacity="0.7"/>'
+    '<line x1="420" y1="340" x2="450" y2="340" stroke="#ff4d4d" stroke-width="2.5" stroke-linecap="round" opacity="0.7"/>'
+    '<line x1="100" y1="315" x2="120" y2="315" stroke="#ff2e2e" stroke-width="2" stroke-linecap="round" opacity="0.5"/>'
+    '<line x1="260" y1="350" x2="285" y2="350" stroke="#ff2e2e" stroke-width="2" stroke-linecap="round" opacity="0.5"/>')
 
 STATS_BG = svg(480, 360,
     '<defs><linearGradient id="g4" x1="0" y1="0" x2="0" y2="1">'
-    '<stop offset="0" stop-color="#182035"/><stop offset="1" stop-color="#232f52"/></linearGradient></defs>'
+    '<stop offset="0" stop-color="#180409"/><stop offset="1" stop-color="#33121a"/></linearGradient></defs>'
     '<rect width="480" height="360" fill="url(#g4)"/>'
-    '<line x1="30" y1="105" x2="420" y2="105" stroke="#2a3557" stroke-width="1"/>'
-    '<line x1="30" y1="145" x2="420" y2="145" stroke="#2a3557" stroke-width="1"/>'
-    '<line x1="30" y1="185" x2="420" y2="185" stroke="#2a3557" stroke-width="1"/>'
-    '<line x1="30" y1="225" x2="420" y2="225" stroke="#2a3557" stroke-width="1"/>'
-    '<line x1="30" y1="265" x2="420" y2="265" stroke="#2a3557" stroke-width="1"/>'
-    '<line x1="22" y1="100" x2="22" y2="310" stroke="#55659a" stroke-width="2"/>'
-    '<line x1="22" y1="310" x2="425" y2="310" stroke="#55659a" stroke-width="2"/>'
+    '<line x1="30" y1="105" x2="420" y2="105" stroke="#3d1a26" stroke-width="1"/>'
+    '<line x1="30" y1="145" x2="420" y2="145" stroke="#3d1a26" stroke-width="1"/>'
+    '<line x1="30" y1="185" x2="420" y2="185" stroke="#3d1a26" stroke-width="1"/>'
+    '<line x1="30" y1="225" x2="420" y2="225" stroke="#3d1a26" stroke-width="1"/>'
+    '<line x1="30" y1="265" x2="420" y2="265" stroke="#3d1a26" stroke-width="1"/>'
+    '<line x1="22" y1="100" x2="22" y2="310" stroke="#8a3a4a" stroke-width="2"/>'
+    '<line x1="22" y1="310" x2="425" y2="310" stroke="#8a3a4a" stroke-width="2"/>'
     '<text x="240" y="30" font-family="sans-serif" font-size="24" font-weight="bold" '
-    'fill="#ffffff" text-anchor="middle">\U0001F4CA COURBE DE R\u00c9COMPENSE</text>'
-    '<text x="240" y="54" font-family="sans-serif" font-size="12" fill="#8f9bd0" '
+    'fill="#f5efe6" text-anchor="middle">\U0001F4CA COURBE DE R\u00c9COMPENSE</text>'
+    '<text x="240" y="54" font-family="sans-serif" font-size="12" fill="#d98a9d" '
     'text-anchor="middle">r\u00e9compense de la meilleure IA \u00e0 chaque g\u00e9n\u00e9ration (+1 obstacle, bonus arriv\u00e9e, -p\u00e9nalit\u00e9 si mort)</text>'
-    '<text x="30" y="98" font-family="sans-serif" font-size="11" fill="#8f9bd0">r\u00e9compense</text>'
-    '<text x="425" y="325" font-family="sans-serif" font-size="11" fill="#8f9bd0" '
+    '<text x="30" y="98" font-family="sans-serif" font-size="11" fill="#d98a9d">r\u00e9compense</text>'
+    '<text x="425" y="325" font-family="sans-serif" font-size="11" fill="#d98a9d" '
     'text-anchor="end">g\u00e9n\u00e9rations \u2192</text>'
-    '<text x="240" y="350" font-family="sans-serif" font-size="14" font-weight="bold" fill="#ffe08a" '
+    '<text x="240" y="350" font-family="sans-serif" font-size="14" font-weight="bold" fill="#f4c430" '
     'text-anchor="middle">\u25c0 Clique sur MENU pour revenir</text>')
 
 PLAY_SVG = svg(170, 50,
-    '<rect x="4" y="6" width="166" height="46" rx="12" fill="#000000" opacity="0.3"/>'
-    '<rect x="2" y="2" width="166" height="46" rx="12" fill="#37c24f" stroke="#1f7d31" stroke-width="3"/>'
-    '<rect x="2" y="2" width="166" height="23" rx="12" fill="#ffffff" opacity="0.18"/>'
+    '<rect x="4" y="6" width="166" height="46" rx="12" fill="#000000" opacity="0.4"/>'
+    '<rect x="2" y="2" width="166" height="46" rx="12" fill="#e63946" stroke="#7a1020" stroke-width="3"/>'
+    '<rect x="2" y="2" width="166" height="23" rx="12" fill="#ffffff" opacity="0.16"/>'
     '<text x="85" y="34" font-family="sans-serif" font-size="22" font-weight="bold" '
-    'fill="#ffffff" text-anchor="middle">\u25b6 JOUER</text>')
+    'fill="#f5efe6" text-anchor="middle">\u25b6 JOUER</text>')
 
 STATS_BTN_SVG = svg(170, 50,
-    '<rect x="4" y="6" width="166" height="46" rx="12" fill="#000000" opacity="0.3"/>'
-    '<rect x="2" y="2" width="166" height="46" rx="12" fill="#3a7bd5" stroke="#25518f" stroke-width="3"/>'
-    '<rect x="2" y="2" width="166" height="23" rx="12" fill="#ffffff" opacity="0.18"/>'
+    '<rect x="4" y="6" width="166" height="46" rx="12" fill="#000000" opacity="0.4"/>'
+    '<rect x="2" y="2" width="166" height="46" rx="12" fill="#8a4fd8" stroke="#4a1f80" stroke-width="3"/>'
+    '<rect x="2" y="2" width="166" height="23" rx="12" fill="#ffffff" opacity="0.16"/>'
     '<text x="85" y="34" font-family="sans-serif" font-size="20" font-weight="bold" '
-    'fill="#ffffff" text-anchor="middle">\U0001F4CA STATS</text>')
+    'fill="#f5efe6" text-anchor="middle">\U0001F4CA STATS</text>')
 
 OPT_SVG = svg(170, 50,
-    '<rect x="4" y="6" width="166" height="46" rx="12" fill="#000000" opacity="0.3"/>'
-    '<rect x="2" y="2" width="166" height="46" rx="12" fill="#f5a623" stroke="#a86a00" stroke-width="3"/>'
-    '<rect x="2" y="2" width="166" height="23" rx="12" fill="#ffffff" opacity="0.18"/>'
+    '<rect x="4" y="6" width="166" height="46" rx="12" fill="#000000" opacity="0.4"/>'
+    '<rect x="2" y="2" width="166" height="46" rx="12" fill="#f4c430" stroke="#a8821a" stroke-width="3"/>'
+    '<rect x="2" y="2" width="166" height="23" rx="12" fill="#ffffff" opacity="0.25"/>'
     '<text x="85" y="34" font-family="sans-serif" font-size="19" font-weight="bold" '
-    'fill="#ffffff" text-anchor="middle">\u2699 OPTIONS</text>')
+    'fill="#4a3608" text-anchor="middle">\u2699 OPTIONS</text>')
 
 BACK_SVG = svg(110, 38,
-    '<rect x="3" y="5" width="106" height="34" rx="9" fill="#000000" opacity="0.3"/>'
-    '<rect x="2" y="2" width="106" height="34" rx="9" fill="#57657a" stroke="#39465a" stroke-width="3"/>'
+    '<rect x="3" y="5" width="106" height="34" rx="9" fill="#000000" opacity="0.4"/>'
+    '<rect x="2" y="2" width="106" height="34" rx="9" fill="#3a2a30" stroke="#1a070b" stroke-width="3"/>'
     '<text x="55" y="26" font-family="sans-serif" font-size="16" font-weight="bold" '
-    'fill="#ffffff" text-anchor="middle">\u25c0 MENU</text>')
+    'fill="#f5efe6" text-anchor="middle">\u25c0 MENU</text>')
 
 CLOUD_SVG = svg(90, 40,
-    '<ellipse cx="30" cy="26" rx="22" ry="12" fill="#ffffff" opacity="0.9"/>'
-    '<ellipse cx="55" cy="20" rx="26" ry="14" fill="#ffffff" opacity="0.9"/>'
-    '<ellipse cx="70" cy="28" rx="18" ry="10" fill="#ffffff" opacity="0.9"/>')
+    '<ellipse cx="30" cy="26" rx="22" ry="12" fill="#4a1420" opacity="0.85"/>'
+    '<ellipse cx="55" cy="20" rx="26" ry="14" fill="#57121f" opacity="0.85"/>'
+    '<ellipse cx="70" cy="28" rx="18" ry="10" fill="#4a1420" opacity="0.85"/>')
 
 PLAT_SVG = svg(100, 18,
-    '<rect x="1" y="5" width="98" height="12" rx="4" fill="#8a5a2b" stroke="#5c3a17" stroke-width="2"/>'
-    '<rect x="1" y="1" width="98" height="9" rx="4" fill="#6fcf4f" stroke="#3f8d26" stroke-width="2"/>'
-    '<line x1="28" y1="16" x2="28" y2="12" stroke="#5c3a17" stroke-width="2"/>'
-    '<line x1="52" y1="17" x2="52" y2="12" stroke="#5c3a17" stroke-width="2"/>'
-    '<line x1="74" y1="16" x2="74" y2="12" stroke="#5c3a17" stroke-width="2"/>')
+    '<rect x="1" y="5" width="98" height="12" rx="4" fill="#1d0810" stroke="#0d0205" stroke-width="2"/>'
+    '<rect x="1" y="1" width="98" height="9" rx="4" fill="#7a1f2b" stroke="#4a0d18" stroke-width="2"/>'
+    '<line x1="28" y1="16" x2="28" y2="12" stroke="#ff4d4d" stroke-width="2" opacity="0.6"/>'
+    '<line x1="52" y1="17" x2="52" y2="12" stroke="#ff4d4d" stroke-width="2" opacity="0.6"/>'
+    '<line x1="74" y1="16" x2="74" y2="12" stroke="#ff4d4d" stroke-width="2" opacity="0.6"/>'
+    '<circle cx="20" cy="5.5" r="1.2" fill="#f4c430" opacity="0.8"/>'
+    '<circle cx="62" cy="5" r="1.2" fill="#f4c430" opacity="0.8"/>'
+    '<circle cx="88" cy="6" r="1.2" fill="#f4c430" opacity="0.8"/>')
 
 BAND_SVG = svg(300, 70,
-    '<rect x="6" y="10" width="300" height="64" rx="16" fill="#000000" opacity="0.35"/>'
-    '<rect x="3" y="3" width="300" height="64" rx="16" fill="#ffcf3d" stroke="#b8860b" stroke-width="4"/>'
+    '<rect x="6" y="10" width="300" height="64" rx="16" fill="#000000" opacity="0.45"/>'
+    '<rect x="3" y="3" width="300" height="64" rx="16" fill="#a4133c" stroke="#5c0714" stroke-width="4"/>'
     '<text x="153" y="46" font-family="sans-serif" font-size="26" font-weight="bold" '
-    'fill="#7a4d00" text-anchor="middle">\u2b50 NIVEAU SUP\u00c9RIEUR !</text>')
+    'fill="#f4c430" text-anchor="middle">\u2b50 NIVEAU SUP\u00c9RIEUR !</text>')
 
 POP_PLUS_SVG = svg(46, 46,
     '<text x="23" y="30" font-family="sans-serif" font-size="30" font-weight="bold" '
-    'fill="#7a4d00" stroke="#ffffff" stroke-width="1" text-anchor="middle">+1</text>'
+    'fill="#f4c430" stroke="#4a3608" stroke-width="1" text-anchor="middle">+1</text>'
     '<text x="37" y="15" font-family="sans-serif" font-size="15" text-anchor="middle">\u2b50</text>')
 
 POP_CROIX_SVG = svg(36, 36,
-    '<circle cx="18" cy="18" r="15" fill="#000000" opacity="0.25"/>'
-    '<line x1="10" y1="10" x2="26" y2="26" stroke="#e23b3b" stroke-width="6" stroke-linecap="round"/>'
-    '<line x1="26" y1="10" x2="10" y2="26" stroke="#e23b3b" stroke-width="6" stroke-linecap="round"/>')
+    '<circle cx="18" cy="18" r="15" fill="#1a070b" opacity="0.5"/>'
+    '<line x1="10" y1="10" x2="26" y2="26" stroke="#ff2e2e" stroke-width="6" stroke-linecap="round"/>'
+    '<line x1="26" y1="10" x2="10" y2="26" stroke="#ff2e2e" stroke-width="6" stroke-linecap="round"/>')
 
 POP_ARR_SVG = svg(180, 46,
-    '<rect x="3" y="5" width="174" height="38" rx="12" fill="#000000" opacity="0.35"/>'
-    '<rect x="1" y="1" width="174" height="38" rx="12" fill="#37c24f" stroke="#1f7d31" stroke-width="3"/>'
+    '<rect x="3" y="5" width="174" height="38" rx="12" fill="#000000" opacity="0.45"/>'
+    '<rect x="1" y="1" width="174" height="38" rx="12" fill="#e63946" stroke="#7a1020" stroke-width="3"/>'
     '<text x="88" y="28" font-family="sans-serif" font-size="19" font-weight="bold" '
-    'fill="#ffffff" text-anchor="middle">\U0001f3c1 ARRIV\u00c9E !</text>')
+    'fill="#f5efe6" text-anchor="middle">\U0001f3c1 ARRIV\u00c9E !</text>')
 
 POP_SEL_SVG = svg(200, 46,
     '<rect x="3" y="5" width="194" height="38" rx="12" fill="#000000" opacity="0.35"/>'
@@ -1172,21 +1216,26 @@ POP_SEL_SVG = svg(200, 46,
     'fill="#ffffff" text-anchor="middle">\U0001f9ec S\u00c9LECTION -50%</text>')
 
 ROCHER_SVG = svg(24, 60,
-    '<ellipse cx="12" cy="40" rx="10" ry="17" fill="#9aa3ad" stroke="#5b6470" stroke-width="2"/>'
-    '<ellipse cx="8" cy="33" rx="3.5" ry="4" fill="#c3cbd4" opacity="0.8"/>'
-    '<ellipse cx="15" cy="46" rx="4" ry="3" fill="#7d8791" opacity="0.7"/>'
-    '<ellipse cx="12" cy="55" rx="10" ry="4" fill="#6b7480"/>')
+    '<path d="M 3 58 L 3 14 Q 3 2 12 2 Q 21 2 21 14 L 21 58 Z" fill="#8d8d96" stroke="#4a4a52" stroke-width="2"/>'
+    '<path d="M 6 12 Q 6 5 12 5" stroke="#c3c3cc" stroke-width="1.5" fill="none"/>'
+    '<polygon points="12,22 13.2,25.5 17,25.5 14,27.8 15.1,31.5 12,29.3 8.9,31.5 10,27.8 7,25.5 10.8,25.5" '
+    'fill="#5c0f1e" stroke="#2b060e" stroke-width="0.8"/>'
+    '<line x1="8" y1="40" x2="16" y2="40" stroke="#6b6b74" stroke-width="1.5"/>'
+    '<line x1="9" y1="46" x2="15" y2="46" stroke="#6b6b74" stroke-width="1.5"/>'
+    '<ellipse cx="12" cy="58" rx="10" ry="3" fill="#57121f"/>')
 
 BUISSON_SVG = svg(24, 60,
-    '<ellipse cx="12" cy="48" rx="11" ry="11" fill="#3f9d3a" stroke="#256b22" stroke-width="2"/>'
-    '<ellipse cx="5" cy="51" rx="6" ry="7" fill="#4fb348" stroke="#256b22" stroke-width="2"/>'
-    '<ellipse cx="19" cy="51" rx="6" ry="7" fill="#4fb348" stroke="#256b22" stroke-width="2"/>'
-    '<circle cx="9" cy="46" r="1.8" fill="#e34b4b"/>'
-    '<circle cx="15" cy="52" r="1.8" fill="#e34b4b"/>'
-    '<circle cx="12" cy="42" r="1.8" fill="#e34b4b"/>')
+    '<path d="M 12 58 L 11 30 M 12 40 L 5 33 M 12 36 L 19 29 M 11 48 L 4 44 M 13 46 L 20 41" '
+    'stroke="#3d2b33" stroke-width="2.5" fill="none" stroke-linecap="round"/>'
+    '<ellipse cx="12" cy="50" rx="11" ry="9" fill="#3d2b33" stroke="#241a1f" stroke-width="2"/>'
+    '<ellipse cx="5" cy="53" rx="6" ry="6.5" fill="#4a3540" stroke="#241a1f" stroke-width="2"/>'
+    '<ellipse cx="19" cy="53" rx="6" ry="6.5" fill="#4a3540" stroke="#241a1f" stroke-width="2"/>'
+    '<circle cx="9" cy="48" r="1.8" fill="#e63946"/><circle cx="15" cy="54" r="1.8" fill="#e63946"/>'
+    '<circle cx="12" cy="44" r="1.8" fill="#ff2e2e"/><circle cx="19" cy="50" r="1.5" fill="#ff2e2e"/>'
+    '<ellipse cx="12" cy="59" rx="10" ry="2.5" fill="#241a1f" opacity="0.6"/>')
 
 POINT_SVG = svg(10, 10,
-    '<circle cx="5" cy="5" r="3.6" fill="#ffb03a" stroke="#a85e00" stroke-width="1.6"/>')
+    '<circle cx="5" cy="5" r="3.6" fill="#f4c430" stroke="#a8821a" stroke-width="1.6"/>')
 
 def asset(svg):
     data = svg.encode("utf-8")

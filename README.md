@@ -7,7 +7,8 @@ cons au départ apprend toute seule, par **générations successives** et par
 
 C'est un **platformeur à niveaux auto-générés** avec un **monde statique** : à chaque
 génération, le niveau est généré tout seul **une seule fois** (obstacles immobiles —
-**cactus, rochers et buissons** —, îles flottantes à des hauteurs aléatoires) et **tous les bots courent
+**pics d'obsidienne, pierres tombales et buissons morts** —, îles de roche à des hauteurs
+aléatoires) et **tous les bots courent
 exactement le même niveau**. Ce sont **les IA qui se déplacent elles-mêmes** : elles
 courent vers la droite, **reculent à gauche** pour prendre de l'élan, sautent par-dessus
 les obstacles et peuvent **atterrir sur les îles flottantes** (mais retombent dès qu'ils
@@ -19,6 +20,19 @@ en sortent — impossible de rester en l'air). Le niveau change dès que
 obstacles, les îles et les bots sont répartis sur tout le parcours, et la ligne d'arrivée
 est tout au bout (x = 4400). Chaque génération dure au maximum **90 secondes**
 (timeout de sécurité), le temps de traverser le grand monde.
+
+🎲 **Des niveaux vraiment variés** : jusqu'à **14 événements par niveau** (4 + 2×niveau,
+au lieu de 6), espacement **irrégulier** (des zones calmes, des enchaînements serrés),
+**taille de chaque obstacle tirée au hasard** autour de ton réglage, îles à des
+hauteurs variées — aucun niveau ne ressemble au précédent.
+
+😈 **Thème Hazbin Hotel** : ambiance enfer — ciel carmin, lune rouge, hôtel néon
+« IA HOTEL » dans le menu, sol charrié de lave, pics d'obsidienne, pierres tombales,
+îles de roche rouge et petits démons blancs aux yeux rouges.
+
+✨ **Animations** : les obstacles **poussent** en apparaissant, les bots se
+s'écrasent et s'étirent (squash & stretch) quand ils sautent et retombent, et les
+boutons du menu **grossissent quand la souris passe dessus**.
 
 ## ▶️ Comment ouvrir le jeu
 
@@ -36,10 +50,11 @@ mode turbo, les générations défilent beaucoup plus vite.
 
 ## 🖼️ Les 3 écrans
 
-- **Menu principal** (ciel étoilé, lune et montagnes) : boutons **▶ JOUER**, **⚙ OPTIONS** et **📊 STATS**
-- **Jeu** : ciel ensoleillé, montagnes, **nuages qui défilent**, **îles flottantes
-  générées automatiquement**, HUD en haut à gauche (niveau, génération, record, vivants,
-  vitesse) et **◀ MENU** pour interrompre
+- **Menu principal** (ciel de l'enfer, lune rouge, **hôtel néon IA HOTEL**) : boutons
+  **▶ JOUER**, **⚙ OPTIONS** et **📊 STATS** (ils gonflent au survol de la souris)
+- **Jeu** : ciel carmin, lune rouge, montagnes noires, **nuages de fumée qui défilent**,
+  **îles de roche flottantes générées automatiquement**, HUD en haut à gauche (niveau,
+  génération, record, vivants, vitesse) et **◀ MENU** pour interrompre
 - **📊 Statistiques** : **graphique** (courbe de la récompense de la meilleure IA,
   génération après génération, dessinée point par point) + tous les compteurs
 
@@ -57,7 +72,7 @@ Le jeu pose 9 questions (**Entrée** = valeur inchangée) :
 | **Gravité** | 1 = lune, 3 = lourd | 1 à 3 (défaut 1) |
 | **Bonus d'arrivée** | récompense de la ligne d'arrivée | 10 à 50 (défaut 20) |
 | **Pénalité de mort** | récompense perdue en mourant | 0 à 5 (défaut 1) |
-| **Taille des obstacles** | taille des cactus en % | 60 à 140 (défaut 100) |
+| **Taille des obstacles** | taille des obstacles en % | 60 à 140 (défaut 100) |
 
 ## 📈 Les niveaux auto-générés
 
@@ -74,7 +89,7 @@ Chaque niveau est **tiré au hasard une seule fois au début de la génération,
 les bots n'apparaissent** (le niveau est entièrement construit, puis seulement les IA
 sont créées) : type d'obstacle, position fixe de chaque événement (répartis sur tout le
 parcours de 4600 px),
-taille des cactus, hauteur des îles. **Rien ne bouge** : les obstacles restent à leur place toute la
+taille des obstacles, hauteur des îles. **Rien ne bouge** : les obstacles restent à leur place toute la
 génération (sélection équitable — tout le monde court le même monde fixe). Le niveau se
 termine quand **tous les bots sont morts** ou que **le dernier a franchi la ligne
 d'arrivée** — puis un nouveau niveau est généré, avec de plus en plus d'événements
@@ -162,7 +177,7 @@ population enchaîne sauts et prises d'élan — les bots cons sont devenus des 
   **droite et gauche** tout seuls)
 - `Obstacle` : le **générateur de niveau statique** (pose tout le niveau d'un coup à des
   positions fixes au début de chaque génération) + spawner à **slots** (6 obstacles maximum,
-  3 looks : cactus / rocher / buisson)
+  3 looks : pic d'obsidienne / pierre tombale / buisson mort, avec **animation de pousse**)
 - `Pop` : les récompenses visuelles (**+1 ⭐**, **✗**, **🏁 ARRIVÉE !**, **🧬 SÉLECTION −50%**)
 - `Point` : les points du **graphique** de récompense (1 clone = 1 génération)
 - `Plateforme` : les **îles flottantes** où les bots peuvent atterrir et se poser (6
