@@ -1,65 +1,93 @@
-# 🤖 L'IA qui apprend à sauter — style Code BH
+# 🤖 IA apprend à jouer — style Code BH
 
-Un projet **Scratch** (fait maison, sans extension) où une population d'**IA** apprend
-toute seule, par **générations successives**, à sauter par-dessus des obstacles —
-comme dans les vidéos de [Code BH](https://www.youtube.com/@codebh).
+Un projet **Scratch** (fait maison, sans extension) où une population d'**IA** très
+cons au départ apprend toute seule, par **générations successives**, à sauter par-dessus
+des obstacles — comme dans les vidéos de [Code BH](https://www.youtube.com/@codebh).
+
+Le jeu génère aussi **ses propres niveaux** : plus les IA progressent, plus le niveau
+monte et plus les obstacles deviennent difficiles (vagues doubles, cactus géants, vitesse
+accélérée).
 
 ## ▶️ Comment ouvrir le jeu
 
 1. Va sur [scratch.mit.edu](https://scratch.mit.edu/projects/editor/)
 2. **Fichier → Charger depuis votre ordinateur**
 3. Choisis le fichier `ia_apprend_jouer_code_bh.sb3`
-4. Clique sur **🟩 (drapeau vert)** : le **menu principal** s'ouvre avec deux boutons :
-   - **▶ JOUER** : choisit tes contraintes (ou Entrée = défaut) puis lance l'évolution
+4. Nomme le projet **« IA apprend jouer »** dans Scratch
+5. Clique sur **🟢 (drapeau vert)** : le **menu principal** s'ouvre avec trois boutons :
+   - **▶ JOUER** : lance l'évolution immédiatement (aucune question)
+   - **⚙ OPTIONS** : règle tes contraintes (population, mutation, vitesse, intervalle)
    - **📊 STATS** : écran de statistiques dédié, avec le bouton **◀ MENU** pour revenir
 
-💡 **Astuce évolution rapide** : maintiens **Maj (Shift)** en cliquant sur le drapeau vert → mode turbo, les générations défilent beaucoup plus vite.
+💡 **Astuce évolution rapide** : maintiens **Maj (Shift)** en cliquant sur le drapeau vert →
+mode turbo, les générations défilent beaucoup plus vite.
 
-## 🖥️ Les 3 écrans
+## 🖼️ Les 3 écrans
 
-- **Menu principal** (écran sombre avec le titre) : boutons **▶ JOUER** et **📊 STATS**
-- **Jeu** : l'évolution en direct (les boutons disparaissent), avec **◀ MENU** en haut à gauche pour interrompre et revenir au menu
-- **📊 Statistiques** : tous les compteurs en grand, affichés en permanence sur les deux colonnes de l'écran
+- **Menu principal** (ciel étoilé, lune et montagnes) : boutons **▶ JOUER**, **⚙ OPTIONS** et **📊 STATS**
+- **Jeu** : ciel ensoleillé, montagnes, **nuages qui défilent**, HUD en haut à gauche
+  (niveau, génération, record, vivants, vitesse) et **◀ MENU** pour interrompre
+- **📊 Statistiques** : panneau sombre avec grille, tous les compteurs affichés
 
-## ⚙️ Les contraintes (quand tu cliques sur ▶ JOUER)
+## ⚙️ Les contraintes (bouton ⚙ OPTIONS)
 
-Le jeu demande 4 réglages (appuie sur Entrée pour garder la valeur par défaut) :
+Le jeu pose 4 questions (**Entrée** = valeur inchangée) :
 
 | Réglage | Rôle | Limites |
 |---|---|---|
 | **Population d'IA** | nombre d'IA testées par génération | 5 à 50 (défaut 20) |
 | **Mutation ±** | amplitude du hasard autour du meilleur gène | 2 à 40 (défaut 20) |
 | **Vitesse de départ** | vitesse des obstacles | 4 à 10 (défaut 6) |
-| **Intervalle des vagues** | secondes entre deux obstacles (point décimal : 1.5) | 1 à 3 (défaut 1.5) |
+| **Intervalle des vagues** | secondes entre deux vagues (point décimal : 1.5) | 1 à 3 (défaut 1.5) |
 
-## 📊 Les stats (visibles sur l'écran Stats et pendant le jeu)
+## 📈 Les niveaux auto-générés
 
+Le jeu monte tout seul de niveau quand les IA deviennent trop fortes : dès que la
+meilleure IA passe **plus d'obstacles que 1 + niveau**, le niveau augmente avec une
+bannière **⭐ NIVEAU SUPÉRIEUR !**, et :
+
+- la **vitesse** gagne +0,3 (en plus des +0,2 par génération, plafond 12)
+- au **niveau 2+** : vagues **doubles** (2 obstacles rapprochés)
+- au **niveau 3+** : **cactus géants** (obstacles 30 % plus gros à sauter)
+
+Les niveaux sont **auto-générés** : le jeu combine vitesse, espacement et types
+d'obstacles au hasard, donc aucune partie ne se ressemble.
+
+## 📊 Les stats
+
+- **niveau** : difficulté actuelle (monte tout seul)
 - **génération** : numéro de la génération en cours
 - **record** : meilleur score jamais atteint (obstacles passés par une IA)
 - **vivants** : IA encore en vie dans la génération
-- **gène du meilleur** : la distance de saut de la meilleure IA — c'est LE chiffre à regarder : quand il se stabilise (~90–120), l'IA a « compris »
-- **vitesse** : vitesse actuelle des obstacles (+0,2 par génération)
-- **population / mutation / intervalle** : tes réglages du menu
+- **gène du meilleur** : la distance de saut de la meilleure IA — c'est LE chiffre à
+  regarder : quand il se stabilise, l'IA a « compris »
+- **vitesse** : vitesse actuelle des obstacles
+- **population / mutation / intervalle** : tes réglages
 
-## 🧠 Comment ça marche (l'IA)
+## 🧠 Comment ça marche (les bots deviennent forts)
 
-Chaque IA possède un **gène** : la distance à laquelle elle décide de sauter
-quand il reste `gène` pixels avant l'obstacle le plus proche.
+Chaque IA possède un **gène** : la distance à laquelle elle décide de sauter quand il
+reste `gène` pixels avant l'obstacle le plus proche.
 
-- **Génération 1** : toutes les IA ont des gènes **aléatoires** → la plupart meurent bêtement.
+- **Génération 1** : tous les gènes sont **aléatoires** → les bots sont très cons,
+  la plupart meurent bêtement sans même sauter. 😵
 - À chaque mort, l'IA enregistre son **score** (nombre d'obstacles passés).
-- Quand toutes sont mortes : le programme prend le **meilleur gène**, et crée
-  une nouvelle population = `meilleur gène ± mutation` (**sélection naturelle + mutation**).
-- La **vitesse augmente** à chaque génération → l'IA doit continuer à s'adapter.
+- Quand toutes sont mortes : le programme prend le **meilleur gène** et crée une
+  nouvelle population = `meilleur gène ± mutation` (**sélection naturelle + mutation**).
+- La **vitesse augmente** à chaque génération et le **niveau monte** quand le record
+  s'améliore → les bots doivent continuer à s'adapter.
 
 Au bout de quelques générations (passe en turbo !), le « gène du meilleur » se stabilise
-et toute la population saute en rythme. 📈
+et toute la population saute en rythme — les bots cons sont devenus des champions. 📈
 
 ## 🔧 Pour bidouiller (ouvre les blocs !)
 
-- `Stage` : le menu (questions + limites) et la boucle des générations
+- `Stage` : le menu, les réglages, la boucle des générations et la montée de niveau
 - `IA` : la physique (gravité `-1`, force du saut `14`) et la décision de saut
-- `Obstacle` : le spawner à **slots** (6 obstacles maximum à l'écran, positions réelles transmises image par image — aucune prédiction), une vague toutes les `intervalle` secondes
+- `Obstacle` : le spawner à **slots** (6 obstacles maximum à l'écran, patterns
+  simple/double/géant selon le niveau)
+- `Nuage` : parallaxe (les nuages défilent à la vitesse du jeu)
+- `Annonce` : la bannière ⭐ NIVEAU SUPÉRIEUR !
 
 Idées : population 50 + mutation 5 (évolution fine et rapide), mutation 40 (chaos total),
-ou ajoute des obstacles de deux hauteurs différentes pour une IA à 2 gènes.
+ou vitesse de départ 10 pour commencer déjà difficile.

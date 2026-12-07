@@ -9,10 +9,12 @@ def vid(name): return "v_" + name
 def lid(name): return "l_" + name
 BCAST = {"tue": "bc_tue", "passe": "bc_passe", "demarrer": "bc_demarrer",
          "lancerJeu": "bc_lancerjeu", "voirStats": "bc_voirstats",
-         "retourMenu": "bc_retourmenu"}
+         "retourMenu": "bc_retourmenu", "options": "bc_options",
+         "niveauUp": "bc_niveauup"}
 BC_NAME = {"tue": "tue", "passe": "pass\u00e9", "demarrer": "d\u00e9marrer",
            "lancerJeu": "lancerJeu", "voirStats": "voirStats",
-           "retourMenu": "retourMenu"}
+           "retourMenu": "retourMenu", "options": "options",
+           "niveauUp": "niveauSup\u00e9rieur"}
 
 # ---------------------------------------------------------------- compiler
 _idc = [0]
@@ -166,6 +168,15 @@ def comp_stmt(t, node, prev_id):
         bid = add_block(t, "looks_show")
     elif tag == "hide":
         bid = add_block(t, "looks_hide")
+    elif tag == "front":
+        bid = add_block(t, "looks_gotofront")
+    elif tag == "setsize":
+        bid = add_block(t, "looks_setsizeto")
+        fill_input(t, bid, "SIZE", node[1])
+    elif tag == "showvar":
+        bid = add_block(t, "data_showvariable", fields={"VARIABLE": [node[1], vid(node[1])]})
+    elif tag == "hidevar":
+        bid = add_block(t, "data_hidevariable", fields={"VARIABLE": [node[1], vid(node[1])]})
     elif tag == "deleteclone":
         bid = add_block(t, "control_delete_this_clone")
     elif tag == "resettimer":
@@ -278,17 +289,23 @@ IA = Target("IA")
 OBS = Target("Obstacle")
 BTN_PLAY = Target("BoutonJouer")
 BTN_STATS = Target("BoutonStats")
+BTN_OPT = Target("BoutonOptions")
 BTN_BACK = Target("BoutonRetour")
+NUAGE = Target("Nuage")
+ANNONCE = Target("Annonce")
 
 for n in ["g\u00e9n\u00e9ration", "record", "vitesse", "vivants", "indexClones",
           "obstaclePresent", "obstacleX", "obXtmp", "obPtmp", "geneTmp", "i", "bestI", "bestFit",
           "population", "mutation", "intervalle", "slotIdx", "d\u00e9marr\u00e9",
+          "niveau", "pat", "tailleObstacle",
           "g\u00e8ne du meilleur"]:
     STAGE.addvar(n)
 for n in ["genes", "fitness", "slotX", "slotVivant"]:
     STAGE.addlist(n)
-for n in ["vy", "monGene", "monIndex", "mesPoints", "auSol"]:
+for n in ["vy", "monGene", "monIndex", "mesPoints", "auSol", "maTaille"]:
     IA.addvar(n)
+for n in ["estClone", "nuageV"]:
+    NUAGE.addvar(n)
 for n in ["compt\u00e9", "monSlot", "iLoc", "jLoc"]:
     OBS.addvar(n)
 
@@ -300,53 +317,74 @@ def clamp(var, lo, hi):
         ("if", ("cmp", "<", V(var), lo), ("set", var, lo)),
         ("if", ("cmp", ">", V(var), hi), ("set", var, hi)))
 
+MON_GAME = ["niveau", G, "record", "vivants", "vitesse"]
+MON_STATS = [G, "record", GENE, "population", "mutation", "vitesse", "intervalle"]
+
+def show_mons(names):
+    return [("showvar", n) for n in names]
+
+def hide_mons(names):
+    return [("hidevar", n) for n in names]
+
 # ---- Stage : initialisation puis menu principal (ecran Menu avec boutons)
 flaghat(STAGE, 60, 20,
     ("backdrop", "Menu"),
     ("set", G, 0),
     ("set", "record", 0),
+    ("set", "niveau", 1),
     ("set", "vitesse", 6),
     ("set", "population", 20),
     ("set", "mutation", 20),
     ("set", "intervalle", 1.5),
     ("set", GENE, 60),
     ("set", "obstaclePresent", 0),
-    ("set", "d\u00e9marr\u00e9", 0))
+    ("set", "d\u00e9marr\u00e9", 0),
+    ("set", "tailleObstacle", 100),
+    *hide_mons(MON_GAME + MON_STATS))
 
-# ---- Stage : bouton JOUER -> questions (contraintes) puis demarrage du jeu
+# ---- Stage : bouton JOUER -> demarrage immediat avec les reglages actuels
 bcasthat(STAGE, "lancerJeu", 60, 320,
     ("stopother",),
     ("broadcast", "tue"),
     ("set", G, 1),
     ("set", "record", 0),
+    ("set", "niveau", 1),
     ("set", "vitesse", 6),
     ("set", GENE, 60),
-    ("ask", "\U0001F916 Population d'IA ? (5 \u00e0 50, vide = 20)"),
-    ("if", ("not", ("cmp", "=", ("answer",), "")),
-        ("set", "population", ("answer",)),) + clamp("population", 5, 50),
-    ("ask", "Mutation \u00b1 ? (2 \u00e0 40, vide = 20)"),
-    ("if", ("not", ("cmp", "=", ("answer",), "")),
-        ("set", "mutation", ("answer",)),) + clamp("mutation", 2, 40),
-    ("ask", "Vitesse de d\u00e9part ? (4 \u00e0 10, vide = 6)"),
-    ("if", ("not", ("cmp", "=", ("answer",), "")),
-        ("set", "vitesse", ("answer",)),) + clamp("vitesse", 4, 10),
-    ("ask", "Intervalle des vagues en secondes ? (1 \u00e0 3, point d\u00e9cimal ex : 1.5, vide = 1.5)"),
-    ("if", ("not", ("cmp", "=", ("answer",), "")),
-        ("set", "intervalle", ("answer",)),) + clamp("intervalle", 1, 3),
     ("set", "d\u00e9marr\u00e9", 1),
     ("backdrop", "Jeu"),
+    *show_mons(MON_GAME),
     ("broadcast", "demarrer"))
+
+# ---- Stage : bouton OPTIONS -> reglages (contraintes de la simulation)
+bcasthat(STAGE, "options", 60, 450,
+    ("ask", "\U0001F916 Population d'IA ? (5 \u00e0 50, vide = inchang\u00e9)"),
+    ("if", ("not", ("cmp", "=", ("answer",), "")),
+        ("set", "population", ("answer",)),) + clamp("population", 5, 50),
+    ("ask", "Mutation \u00b1 ? (2 \u00e0 40, vide = inchang\u00e9)"),
+    ("if", ("not", ("cmp", "=", ("answer",), "")),
+        ("set", "mutation", ("answer",)),) + clamp("mutation", 2, 40),
+    ("ask", "Vitesse de d\u00e9part ? (4 \u00e0 10, vide = inchang\u00e9)"),
+    ("if", ("not", ("cmp", "=", ("answer",), "")),
+        ("set", "vitesse", ("answer",)),) + clamp("vitesse", 4, 10),
+    ("ask", "Intervalle des vagues en s ? (1 \u00e0 3, ex : 1.5, vide = inchang\u00e9)"),
+    ("if", ("not", ("cmp", "=", ("answer",), "")),
+        ("set", "intervalle", ("answer",)),) + clamp("intervalle", 1, 3))
 
 # ---- Stage : bouton STATS -> ecran de statistiques
 bcasthat(STAGE, "voirStats", 60, 700,
-    ("backdrop", "Stats"))
+    ("backdrop", "Stats"),
+    ("hidevar", "vivants"),
+    ("hidevar", "niveau"),
+    *show_mons(MON_STATS))
 
 # ---- Stage : bouton MENU -> retour au menu principal (stoppe la partie en cours)
 bcasthat(STAGE, "retourMenu", 60, 830,
     ("stopother",),
     ("broadcast", "tue"),
     ("set", "d\u00e9marr\u00e9", 0),
-    ("backdrop", "Menu"))
+    ("backdrop", "Menu"),
+    *hide_mons(MON_GAME + MON_STATS))
 
 # ---- Stage : boucle des generations (apres le menu)
 bcasthat(STAGE, "demarrer", 60, 620,
@@ -384,7 +422,13 @@ bcasthat(STAGE, "demarrer", 60, 620,
             ("set", "record", V("bestFit"))),
         ("set", GENE, ("item", "genes", V("bestI"))),
         ("change", G, 1),
-        ("change", "vitesse", 0.2)))
+        ("change", "vitesse", 0.2),
+        ("if", ("cmp", ">", V("bestFit"), ("op", "+", 1, V("niveau"))),
+            ("change", "niveau", 1),
+            ("change", "vitesse", 0.3),
+            ("if", ("cmp", ">", V("vitesse"), 12),
+                ("set", "vitesse", 12)),
+            ("broadcast", "niveauUp"))))
 
 # ---- IA : vie d'un clone
 # le clone recopie lui-meme indexClones (global) : la boucle de la scene rend la
@@ -434,7 +478,8 @@ bcasthat(IA, "passe", 460, 200,
 # ---- Boutons : visibilite (init au drapeau, puis selon l'ecran) + clic
 # les boutons n'apparaissent qu'apres le drapeau vert : ainsi les boucles du jeu
 # (obstacles, positions) sont toujours initialisees avant de pouvoir cliquer
-for BTN, action in ((BTN_PLAY, "lancerJeu"), (BTN_STATS, "voirStats")):
+for BTN, action in ((BTN_PLAY, "lancerJeu"), (BTN_STATS, "voirStats"),
+                    (BTN_OPT, "options")):
     flaghat(BTN, 60, 20,
         ("if", ("cmp", "=", V("d\u00e9marr\u00e9"), 0), ("show",)),
         ("if", ("cmp", "=", V("d\u00e9marr\u00e9"), 1), ("hide",)))
@@ -450,6 +495,36 @@ backdrophat(BTN_BACK, "Menu", 60, 100, ("hide",))
 backdrophat(BTN_BACK, "Jeu", 60, 180, ("show",))
 backdrophat(BTN_BACK, "Stats", 60, 260, ("show",))
 clickedhat(BTN_BACK, 60, 340, ("broadcast", "retourMenu"))
+
+# ---- Nuages : decore qui defile en parallaxe (vitesse liee au jeu)
+flaghat(NUAGE, 60, 20, ("hide",), ("set", "estClone", 0))
+backdrophat(NUAGE, "Menu", 60, 100, ("hide",))
+backdrophat(NUAGE, "Stats", 60, 180, ("hide",))
+backdrophat(NUAGE, "Jeu", 60, 260,
+    ("goto", -60, 120),
+    ("show",),
+    ("cloneof", "_myself_"),
+    ("cloneof", "_myself_"))
+clonehat(NUAGE, 60, 420,
+    ("set", "estClone", 1),
+    ("goto", ("rand", -240, 260), ("rand", 60, 160)),
+    ("set", "nuageV", ("op", "/", ("rand", 3, 8), 10)),
+    ("forever",
+        ("changex", ("op", "*", V("vitesse"), ("op", "*", V("nuageV"), -0.1))),
+        ("if", ("cmp", "<", ("xpos",), -280),
+            ("goto", 290, ("rand", 60, 160)))))
+bcasthat(NUAGE, "tue", 60, 700,
+    ("if", ("cmp", "=", V("estClone"), 1),
+        ("deleteclone",)))
+
+# ---- Annonce : banniere NIVEAU SUPERIEUR affichee 2 secondes
+flaghat(ANNONCE, 60, 20, ("hide",))
+bcasthat(ANNONCE, "niveauUp", 60, 120,
+    ("front",),
+    ("goto", 0, 60),
+    ("show",),
+    ("wait", 2),
+    ("hide",))
 
 # ---- Obstacle : slots (6 places max) + spawner (vagues continues)
 def libere_slot():
@@ -467,6 +542,7 @@ flaghat(OBS, 60, 20,
     ("waituntil", ("cmp", "=", V("d\u00e9marr\u00e9"), 1)),
     ("forever",
         ("waituntil", ("cmp", "=", V("d\u00e9marr\u00e9"), 1)),
+        # niveau 1 : obstacles simples ; niveaux suivants : doubles et cactus geants
         ("set", "jLoc", 1),
         ("set", "slotIdx", 0),
         ("repeatuntil", ("or",
@@ -477,7 +553,29 @@ flaghat(OBS, 60, 20,
                 [("change", "jLoc", 1)])),
         ("if", ("cmp", ">", V("slotIdx"), 0),
             ("replace", "slotVivant", V("slotIdx"), 1),
-            ("cloneof", "_myself_")),
+            ("set", "tailleObstacle", 100),
+            ("set", "pat", ("rand", 1, 3)),
+            ("if", ("cmp", "=", V("niveau"), 1),
+                ("set", "pat", 1)),
+            ("if", ("and", ("cmp", "=", V("pat"), 3), ("cmp", "<", V("niveau"), 3)),
+                ("set", "pat", 1)),
+            ("if", ("cmp", "=", V("pat"), 3),
+                ("set", "tailleObstacle", 130)),
+            ("cloneof", "_myself_"),
+            ("if", ("cmp", "=", V("pat"), 2),
+                ("wait", 0.25),
+                ("set", "jLoc", 1),
+                ("set", "slotIdx", 0),
+                ("repeatuntil", ("or",
+                    ("cmp", ">", V("slotIdx"), 0),
+                    ("cmp", ">", V("jLoc"), 6)),
+                    ("ifelse", ("cmp", "=", ("item", "slotVivant", V("jLoc")), 0),
+                        [("set", "slotIdx", V("jLoc"))],
+                        [("change", "jLoc", 1)])),
+                ("if", ("cmp", ">", V("slotIdx"), 0),
+                    ("replace", "slotVivant", V("slotIdx"), 1),
+                    ("set", "tailleObstacle", 100),
+                    ("cloneof", "_myself_")))),
         ("wait", V("intervalle"))))
 
 # ---- Obstacle : obstacle le plus proche devant les IA (positions reelles, chaque image)
@@ -504,8 +602,10 @@ flaghat(OBS, 60, 480,
 clonehat(OBS, 60, 900,
     ("set", "compt\u00e9", 0),
     ("set", "monSlot", V("slotIdx")),
+    ("set", "maTaille", V("tailleObstacle")),
     ("if", ("cmp", ">", V("monSlot"), 0),
-        ("goto", 260, -50),
+        ("goto", 260, ("op", "+", -80, ("op", "/", ("op", "*", 30, V("maTaille")), 100))),
+        ("setsize", V("maTaille")),
         ("show",),
         ("repeatuntil", ("cmp", "<", ("xpos",), -260),
             ("changex", ("op", "*", V("vitesse"), -1)),
@@ -524,73 +624,133 @@ bcasthat(OBS, "tue", 460, 20,
     ("if", ("cmp", ">", V("monSlot"), 0),) + libere_slot() + (("deleteclone",),))
 
 # ---------------------------------------------------------------- assets
-BACKDROP = ('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" '
-            'viewBox="0 0 480 360"><rect width="480" height="360" fill="#bfe8ff"/>'
-            '<rect y="260" width="480" height="100" fill="#7ec850"/>'
-            '<rect y="256" width="480" height="6" fill="#5ba832"/></svg>')
+def svg(w, h, body):
+    return ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" '
+            'viewBox="0 0 %d %d">%s</svg>' % (w, h, w, h, body))
 
-IA_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" '
-          'viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#ff7a2f" '
-          'stroke="#b34700" stroke-width="2"/><circle cx="8.5" cy="10" r="2" fill="#fff"/>'
-          '<circle cx="15.5" cy="10" r="2" fill="#fff"/></svg>')
+IA_SVG = svg(26, 26,
+    '<circle cx="13" cy="13" r="11.5" fill="#ffb03a" stroke="#a85e00" stroke-width="2"/>'
+    '<circle cx="13" cy="13" r="11.5" fill="none" stroke="#a85e00" stroke-width="2"/>'
+    '<circle cx="9" cy="11" r="3" fill="#ffffff"/><circle cx="17" cy="11" r="3" fill="#ffffff"/>'
+    '<circle cx="9.8" cy="11.5" r="1.4" fill="#222222"/><circle cx="17.8" cy="11.5" r="1.4" fill="#222222"/>'
+    '<path d="M 9 17 Q 13 20 17 17" stroke="#a85e00" stroke-width="1.6" fill="none" stroke-linecap="round"/>'
+    '<ellipse cx="6" cy="6" rx="2.5" ry="1.4" fill="#ffe08a" opacity="0.8"/>')
 
-OBS_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="60" '
-           'viewBox="0 0 24 60"><rect x="2" y="1" width="20" height="58" rx="4" '
-           'fill="#2fa84f" stroke="#1c6b33" stroke-width="2"/></svg>')
+OBS_SVG = svg(24, 60,
+    '<rect x="2" y="1" width="20" height="58" rx="6" fill="#2fa84f" stroke="#1c6b33" stroke-width="2"/>'
+    '<rect x="-6" y="22" width="10" height="5" rx="2.5" fill="#2fa84f" stroke="#1c6b33" stroke-width="1.5"/>'
+    '<rect x="-6" y="18" width="5" height="9" rx="2.5" fill="#2fa84f" stroke="#1c6b33" stroke-width="1.5"/>'
+    '<rect x="20" y="14" width="10" height="5" rx="2.5" fill="#2fa84f" stroke="#1c6b33" stroke-width="1.5"/>'
+    '<rect x="25" y="10" width="5" height="9" rx="2.5" fill="#2fa84f" stroke="#1c6b33" stroke-width="1.5"/>'
+    '<line x1="7" y1="8" x2="7" y2="14" stroke="#1c6b33" stroke-width="1"/>'
+    '<line x1="14" y1="20" x2="14" y2="26" stroke="#1c6b33" stroke-width="1"/>'
+    '<line x1="8" y1="34" x2="8" y2="40" stroke="#1c6b33" stroke-width="1"/>'
+    '<line x1="15" y1="46" x2="15" y2="52" stroke="#1c6b33" stroke-width="1"/>'
+    '<ellipse cx="12" cy="58" rx="11" ry="2.5" fill="#1c6b33" opacity="0.35"/>')
 
-MENU_BG = ('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" '
-           'viewBox="0 0 480 360">'
-           '<rect width="480" height="360" fill="#1d2b3a"/>'
-           '<rect y="300" width="480" height="60" fill="#7ec850"/>'
-           '<text x="240" y="95" font-family="sans-serif" font-size="30" '
-           'font-weight="bold" fill="#ffffff" text-anchor="middle">L&apos;IA QUI APPREND</text>'
-           '<text x="240" y="135" font-family="sans-serif" font-size="30" '
-           'font-weight="bold" fill="#ff9a3d" text-anchor="middle">\u00c0 SAUTER</text>'
-           '<text x="240" y="175" font-family="sans-serif" font-size="14" fill="#bcd2e8" '
-           'text-anchor="middle">Des IA apprennent seules \u00e0 sauter, par g\u00e9n\u00e9rations</text>'
-           '<text x="240" y="200" font-family="sans-serif" font-size="15" '
-           'font-weight="bold" fill="#ffe08a" text-anchor="middle">\u25b6 Appuie sur le drapeau vert pour afficher les boutons</text>'
-           '<text x="240" y="330" font-family="sans-serif" font-size="12" fill="#9fb8d0" '
-           'text-anchor="middle">Astuce : Maj + drapeau vert = mode turbo</text>'
-           '</svg>')
+MENU_BG = svg(480, 360,
+    '<defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">'
+    '<stop offset="0" stop-color="#141b33"/><stop offset="0.6" stop-color="#2b2d5e"/>'
+    '<stop offset="1" stop-color="#6b3fa0"/></linearGradient></defs>'
+    '<rect width="480" height="360" fill="url(#g1)"/>'
+    '<circle cx="410" cy="60" r="26" fill="#fff3c4" opacity="0.9"/>'
+    '<circle cx="400" cy="54" r="26" fill="#2b2d5e"/>'
+    '<circle cx="60" cy="50" r="1.6" fill="#ffffff"/><circle cx="130" cy="90" r="1.2" fill="#ffffff"/>'
+    '<circle cx="220" cy="40" r="1.8" fill="#ffffff"/><circle cx="320" cy="120" r="1.2" fill="#ffffff"/>'
+    '<circle cx="90" cy="150" r="1.4" fill="#ffffff"/><circle cx="380" cy="170" r="1.6" fill="#ffffff"/>'
+    '<circle cx="180" cy="190" r="1.2" fill="#ffffff"/>'
+    '<polygon points="-20,300 90,210 200,300" fill="#1f2347"/>'
+    '<polygon points="150,300 280,190 420,300" fill="#262a52"/>'
+    '<rect y="296" width="480" height="64" fill="#141828"/>'
+    '<text x="243" y="88" font-family="sans-serif" font-size="36" font-weight="bold" '
+    'fill="#000000" opacity="0.4" text-anchor="middle">IA APPREND</text>'
+    '<text x="240" y="85" font-family="sans-serif" font-size="36" font-weight="bold" '
+    'fill="#ffffff" text-anchor="middle">IA APPREND</text>'
+    '<text x="240" y="122" font-family="sans-serif" font-size="30" font-weight="bold" '
+    'fill="#ffb03a" text-anchor="middle">\u00c0 JOUER \U0001F916</text>'
+    '<text x="240" y="158" font-family="sans-serif" font-size="14" fill="#c9d4ff" '
+    'text-anchor="middle">Des robots tr\u00e8s cons au d\u00e9part qui deviennent des champions</text>'
+    '<text x="240" y="178" font-family="sans-serif" font-size="13" fill="#8f9bd0" '
+    'text-anchor="middle">g\u00e9n\u00e9ration apr\u00e8s g\u00e9n\u00e9ration \u2022 niveaux auto-g\u00e9n\u00e9r\u00e9s</text>'
+    '<text x="240" y="330" font-family="sans-serif" font-size="13" fill="#8f9bd0" '
+    'text-anchor="middle">Astuce : Maj + drapeau vert = mode turbo (\u00e9volution 5\u00d7 plus rapide)</text>'
+    '<text x="240" y="255" font-family="sans-serif" font-size="13" font-weight="bold" '
+    'fill="#ffe08a" text-anchor="middle">\u25b6 Appuie d&apos;abord sur le drapeau vert !</text>')
 
-JEU_BG = ('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" '
-          'viewBox="0 0 480 360"><rect width="480" height="360" fill="#bfe8ff"/>'
-          '<rect y="260" width="480" height="100" fill="#7ec850"/>'
-          '<rect y="256" width="480" height="6" fill="#5ba832"/></svg>')
+JEU_BG = svg(480, 360,
+    '<defs><linearGradient id="g2" x1="0" y1="0" x2="0" y2="1">'
+    '<stop offset="0" stop-color="#7ec8ff"/><stop offset="1" stop-color="#d9f2ff"/></linearGradient>'
+    '<linearGradient id="g3" x1="0" y1="0" x2="0" y2="1">'
+    '<stop offset="0" stop-color="#8ede6a"/><stop offset="1" stop-color="#5aa832"/></linearGradient></defs>'
+    '<rect width="480" height="360" fill="url(#g2)"/>'
+    '<circle cx="420" cy="52" r="24" fill="#ffe27a"/>'
+    '<circle cx="420" cy="52" r="31" fill="#ffe27a" opacity="0.35"/>'
+    '<polygon points="-30,262 70,190 170,262" fill="#b7d9a8"/>'
+    '<polygon points="110,262 230,170 360,262" fill="#a4cc93"/>'
+    '<polygon points="300,262 400,196 500,262" fill="#b7d9a8"/>'
+    '<ellipse cx="110" cy="70" rx="34" ry="12" fill="#ffffff" opacity="0.85"/>'
+    '<ellipse cx="140" cy="62" rx="24" ry="10" fill="#ffffff" opacity="0.85"/>'
+    '<ellipse cx="330" cy="110" rx="28" ry="10" fill="#ffffff" opacity="0.7"/>'
+    '<rect y="258" width="480" height="102" fill="url(#g3)"/>'
+    '<rect y="258" width="480" height="6" fill="#3f7d22"/>'
+    '<line x1="40" y1="300" x2="70" y2="300" stroke="#4f9630" stroke-width="3" stroke-linecap="round"/>'
+    '<line x1="180" y1="330" x2="215" y2="330" stroke="#4f9630" stroke-width="3" stroke-linecap="round"/>'
+    '<line x1="330" y1="295" x2="365" y2="295" stroke="#4f9630" stroke-width="3" stroke-linecap="round"/>'
+    '<line x1="420" y1="340" x2="450" y2="340" stroke="#4f9630" stroke-width="3" stroke-linecap="round"/>')
 
-STATS_BG = ('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" '
-            'viewBox="0 0 480 360">'
-            '<rect width="480" height="360" fill="#1d2b3a"/>'
-            '<text x="240" y="45" font-family="sans-serif" font-size="26" '
-            'font-weight="bold" fill="#ffffff" text-anchor="middle">\U0001F4CA STATISTIQUES</text>'
-            '<text x="240" y="335" font-family="sans-serif" font-size="13" fill="#9fb8d0" '
-            'text-anchor="middle">Clique sur \u25c0 MENU pour revenir</text>'
-            '</svg>')
+STATS_BG = svg(480, 360,
+    '<defs><linearGradient id="g4" x1="0" y1="0" x2="0" y2="1">'
+    '<stop offset="0" stop-color="#182035"/><stop offset="1" stop-color="#232f52"/></linearGradient></defs>'
+    '<rect width="480" height="360" fill="url(#g4)"/>'
+    '<line x1="0" y1="80" x2="480" y2="80" stroke="#33406b" stroke-width="1"/>'
+    '<line x1="0" y1="120" x2="480" y2="120" stroke="#2a3557" stroke-width="1"/>'
+    '<line x1="0" y1="160" x2="480" y2="160" stroke="#2a3557" stroke-width="1"/>'
+    '<line x1="0" y1="200" x2="480" y2="200" stroke="#2a3557" stroke-width="1"/>'
+    '<line x1="0" y1="240" x2="480" y2="240" stroke="#2a3557" stroke-width="1"/>'
+    '<text x="240" y="48" font-family="sans-serif" font-size="26" font-weight="bold" '
+    'fill="#ffffff" text-anchor="middle">\U0001F4CA STATISTIQUES DE L&apos;\u00c9VOLUTION</text>'
+    '<text x="240" y="300" font-family="sans-serif" font-size="13" fill="#8f9bd0" '
+    'text-anchor="middle">g\u00e8ne du meilleur = distance de saut apprise par la meilleure IA</text>'
+    '<text x="240" y="335" font-family="sans-serif" font-size="14" font-weight="bold" fill="#ffe08a" '
+    'text-anchor="middle">\u25c0 Clique sur MENU pour revenir</text>')
 
-PLAY_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" width="170" height="50" '
-            'viewBox="0 0 170 50">'
-            '<rect x="2" y="2" width="166" height="46" rx="12" fill="#2fa84f" '
-            'stroke="#1c6b33" stroke-width="3"/>'
-            '<text x="85" y="33" font-family="sans-serif" font-size="21" '
-            'font-weight="bold" fill="#ffffff" text-anchor="middle">\u25b6 JOUER</text>'
-            '</svg>')
+PLAY_SVG = svg(170, 50,
+    '<rect x="4" y="6" width="166" height="46" rx="12" fill="#000000" opacity="0.3"/>'
+    '<rect x="2" y="2" width="166" height="46" rx="12" fill="#37c24f" stroke="#1f7d31" stroke-width="3"/>'
+    '<rect x="2" y="2" width="166" height="23" rx="12" fill="#ffffff" opacity="0.18"/>'
+    '<text x="85" y="34" font-family="sans-serif" font-size="22" font-weight="bold" '
+    'fill="#ffffff" text-anchor="middle">\u25b6 JOUER</text>')
 
-STATS_BTN_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" width="170" height="50" '
-                 'viewBox="0 0 170 50">'
-                 '<rect x="2" y="2" width="166" height="46" rx="12" fill="#3a7bd5" '
-                 'stroke="#25518f" stroke-width="3"/>'
-                 '<text x="85" y="33" font-family="sans-serif" font-size="19" '
-                 'font-weight="bold" fill="#ffffff" text-anchor="middle">\U0001F4CA STATS</text>'
-                 '</svg>')
+STATS_BTN_SVG = svg(170, 50,
+    '<rect x="4" y="6" width="166" height="46" rx="12" fill="#000000" opacity="0.3"/>'
+    '<rect x="2" y="2" width="166" height="46" rx="12" fill="#3a7bd5" stroke="#25518f" stroke-width="3"/>'
+    '<rect x="2" y="2" width="166" height="23" rx="12" fill="#ffffff" opacity="0.18"/>'
+    '<text x="85" y="34" font-family="sans-serif" font-size="20" font-weight="bold" '
+    'fill="#ffffff" text-anchor="middle">\U0001F4CA STATS</text>')
 
-BACK_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" width="110" height="38" '
-            'viewBox="0 0 110 38">'
-            '<rect x="2" y="2" width="106" height="34" rx="9" fill="#57657a" '
-            'stroke="#39465a" stroke-width="3"/>'
-            '<text x="55" y="26" font-family="sans-serif" font-size="16" '
-            'font-weight="bold" fill="#ffffff" text-anchor="middle">\u25c0 MENU</text>'
-            '</svg>')
+OPT_SVG = svg(170, 50,
+    '<rect x="4" y="6" width="166" height="46" rx="12" fill="#000000" opacity="0.3"/>'
+    '<rect x="2" y="2" width="166" height="46" rx="12" fill="#f5a623" stroke="#a86a00" stroke-width="3"/>'
+    '<rect x="2" y="2" width="166" height="23" rx="12" fill="#ffffff" opacity="0.18"/>'
+    '<text x="85" y="34" font-family="sans-serif" font-size="19" font-weight="bold" '
+    'fill="#ffffff" text-anchor="middle">\u2699 OPTIONS</text>')
+
+BACK_SVG = svg(110, 38,
+    '<rect x="3" y="5" width="106" height="34" rx="9" fill="#000000" opacity="0.3"/>'
+    '<rect x="2" y="2" width="106" height="34" rx="9" fill="#57657a" stroke="#39465a" stroke-width="3"/>'
+    '<text x="55" y="26" font-family="sans-serif" font-size="16" font-weight="bold" '
+    'fill="#ffffff" text-anchor="middle">\u25c0 MENU</text>')
+
+CLOUD_SVG = svg(90, 40,
+    '<ellipse cx="30" cy="26" rx="22" ry="12" fill="#ffffff" opacity="0.9"/>'
+    '<ellipse cx="55" cy="20" rx="26" ry="14" fill="#ffffff" opacity="0.9"/>'
+    '<ellipse cx="70" cy="28" rx="18" ry="10" fill="#ffffff" opacity="0.9"/>')
+
+BAND_SVG = svg(300, 70,
+    '<rect x="6" y="10" width="300" height="64" rx="16" fill="#000000" opacity="0.35"/>'
+    '<rect x="3" y="3" width="300" height="64" rx="16" fill="#ffcf3d" stroke="#b8860b" stroke-width="4"/>'
+    '<text x="153" y="46" font-family="sans-serif" font-size="26" font-weight="bold" '
+    'fill="#7a4d00" text-anchor="middle">\u2b50 NIVEAU SUP\u00c9RIEUR !</text>')
 
 def asset(svg):
     data = svg.encode("utf-8")
@@ -605,6 +765,14 @@ md_ob, f_ob, d_ob = asset(OBS_SVG)
 md_play, f_play, d_play = asset(PLAY_SVG)
 md_statbtn, f_statbtn, d_statbtn = asset(STATS_BTN_SVG)
 md_back, f_back, d_back = asset(BACK_SVG)
+md_opt, f_opt, d_opt = asset(OPT_SVG)
+md_cloud, f_cloud, d_cloud = asset(CLOUD_SVG)
+md_band, f_band, d_band = asset(BAND_SVG)
+
+ALL_ASSETS = [(f_bg, d_bg), (f_jeu, d_jeu), (f_stats, d_stats), (f_ia, d_ia),
+              (f_ob, d_ob), (f_play, d_play), (f_statbtn, d_statbtn),
+              (f_back, d_back), (f_opt, d_opt), (f_cloud, d_cloud),
+              (f_band, d_band)]
 
 # ---------------------------------------------------------------- targets json
 def costume(name, md5ext, cx, cy):
@@ -636,8 +804,8 @@ ia = {
     "isStage": False, "name": "IA",
     "variables": vars_dict(IA), "lists": {}, "broadcasts": BROADCASTS,
     "blocks": IA.blocks, "comments": {}, "currentCostume": 0,
-    "costumes": [costume("IA", f_ia, 12, 12)], "sounds": [], "volume": 100,
-    "layerOrder": 1, "visible": False, "x": -300, "y": 200, "size": 100,
+    "costumes": [costume("IA", f_ia, 13, 13)], "sounds": [], "volume": 100,
+    "layerOrder": 3, "visible": False, "x": -300, "y": 200, "size": 100,
     "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
 }
 
@@ -650,7 +818,27 @@ obs = {
     "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
 }
 
+nuage = {
+    "isStage": False, "name": "Nuage",
+    "variables": vars_dict(NUAGE), "lists": {}, "broadcasts": BROADCASTS,
+    "blocks": NUAGE.blocks, "comments": {}, "currentCostume": 0,
+    "costumes": [costume("Nuage", f_cloud, 45, 20)], "sounds": [], "volume": 100,
+    "layerOrder": 1, "visible": False, "x": -60, "y": 120, "size": 100,
+    "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
+}
+
 monitors = []
+MON_POS = {"niveau": (-238, 130), G: (-238, 102), "record": (-238, 74),
+           "vivants": (-238, 46), "vitesse": (-238, 18), GENE: (-238, -10),
+           "population": (-238, -38), "mutation": (-238, -66),
+           "intervalle": (-238, -94)}
+for vname in ["niveau", G, "record", "vivants", "vitesse", GENE,
+              "population", "mutation", "intervalle"]:
+    mx, my = MON_POS[vname]
+    monitors.append({"id": vid(vname), "mode": "default", "opcode": "data_variable",
+                     "params": {"VARIABLE": vname}, "sprite": None, "value": 0,
+                     "width": 0, "height": 0, "x": mx, "y": my, "visible": False,
+                     "sliderMin": 0, "sliderMax": 100, "isDiscrete": True})
 STATS_COL1 = [G, "record", GENE, "vivants"]
 STATS_COL2 = ["vitesse", "population", "mutation", "intervalle"]
 y = 130
@@ -673,7 +861,7 @@ btn_play = {
     "variables": {}, "lists": {}, "broadcasts": BROADCASTS,
     "blocks": BTN_PLAY.blocks, "comments": {}, "currentCostume": 0,
     "costumes": [costume("JOUER", f_play, 85, 25)], "sounds": [], "volume": 100,
-    "layerOrder": 3, "visible": False, "x": 0, "y": 15, "size": 100,
+    "layerOrder": 4, "visible": False, "x": 0, "y": 15, "size": 100,
     "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
 }
 
@@ -682,7 +870,16 @@ btn_stats = {
     "variables": {}, "lists": {}, "broadcasts": BROADCASTS,
     "blocks": BTN_STATS.blocks, "comments": {}, "currentCostume": 0,
     "costumes": [costume("STATS", f_statbtn, 85, 25)], "sounds": [], "volume": 100,
-    "layerOrder": 4, "visible": False, "x": 0, "y": -55, "size": 100,
+    "layerOrder": 5, "visible": False, "x": 0, "y": -55, "size": 100,
+    "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
+}
+
+btn_opt = {
+    "isStage": False, "name": "BoutonOptions",
+    "variables": {}, "lists": {}, "broadcasts": BROADCASTS,
+    "blocks": BTN_OPT.blocks, "comments": {}, "currentCostume": 0,
+    "costumes": [costume("OPTIONS", f_opt, 85, 25)], "sounds": [], "volume": 100,
+    "layerOrder": 6, "visible": False, "x": 0, "y": -125, "size": 100,
     "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
 }
 
@@ -691,12 +888,22 @@ btn_back = {
     "variables": {}, "lists": {}, "broadcasts": BROADCASTS,
     "blocks": BTN_BACK.blocks, "comments": {}, "currentCostume": 0,
     "costumes": [costume("MENU", f_back, 55, 19)], "sounds": [], "volume": 100,
-    "layerOrder": 5, "visible": False, "x": -180, "y": 155, "size": 100,
+    "layerOrder": 7, "visible": False, "x": -180, "y": 155, "size": 100,
+    "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
+}
+
+annonce = {
+    "isStage": False, "name": "Annonce",
+    "variables": {}, "lists": {}, "broadcasts": BROADCASTS,
+    "blocks": ANNONCE.blocks, "comments": {}, "currentCostume": 0,
+    "costumes": [costume("Banniere", f_band, 150, 35)], "sounds": [], "volume": 100,
+    "layerOrder": 8, "visible": False, "x": 0, "y": 60, "size": 100,
     "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
 }
 
 project = {
-    "targets": [stage, ia, obs, btn_play, btn_stats, btn_back],
+    "targets": [stage, nuage, obs, ia, btn_play, btn_stats, btn_opt, btn_back,
+                annonce],
     "monitors": monitors,
     "extensions": [],
     "meta": {"semver": "3.0.0", "vm": "2.3.4", "agent": "Vibe Code"},
@@ -752,7 +959,6 @@ validate(project)
 out = "ia_apprend_jouer_code_bh.sb3"
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     z.writestr("project.json", json.dumps(project, ensure_ascii=False))
-    z.writestr(f_bg, d_bg)
-    z.writestr(f_ia, d_ia)
-    z.writestr(f_ob, d_ob)
+    for fname, fdata in ALL_ASSETS:
+        z.writestr(fname, fdata)
 print("ecrit:", out, os.path.getsize(out), "octets")
