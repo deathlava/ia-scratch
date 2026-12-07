@@ -98,15 +98,13 @@ def comp_rep(t, node, owner):
         fill_input(t, bid, "OPERAND1", node[2])
         fill_input(t, bid, "OPERAND2", node[3])
         return (bid, True)
-    if tag == "and":
-        bid = add_block(t, "operator_and", parent=owner)
+    if tag in ("and", "or"):
+        bid = add_block(t, "operator_" + tag, parent=owner)
         fill_input(t, bid, "OPERAND1", node[1])
-        fill_input(t, bid, "OPERAND2", node[2])
-        return (bid, True)
-    if tag == "or":
-        bid = add_block(t, "operator_or", parent=owner)
-        fill_input(t, bid, "OPERAND1", node[1])
-        fill_input(t, bid, "OPERAND2", node[2])
+        if len(node) == 3:
+            fill_input(t, bid, "OPERAND2", node[2])
+        else:
+            fill_input(t, bid, "OPERAND2", (tag,) + tuple(node[2:]))
         return (bid, True)
     if tag == "not":
         bid = add_block(t, "operator_not", parent=owner)
@@ -323,6 +321,7 @@ for n in ["g\u00e9n\u00e9ration", "record", "vitesse", "vivants", "indexClones",
           "ecranStats", "graphI", "graphX", "graphY", "apprentissage",
           "force saut", "gravit\u00e9", "bonus arriv\u00e9e", "p\u00e9nalit\u00e9", "taille obs",
           "nbSurv", "worstFit", "worstI", "survivants", "typeObstacle",
+          "cameraX", "leaderX",
           "g\u00e8ne du meilleur", "g\u00e8ne recul"]:
     STAGE.addvar(n)
 for n in ["genes", "genesB", "fitness", "slotX", "slotVivant", "platX", "platY",
@@ -332,14 +331,14 @@ for n in ["genes", "genesB", "fitness", "slotX", "slotVivant", "platX", "platY",
 for n in ["platIdx", "hauteurPlat"]:
     STAGE.addvar(n)
 for n in ["vy", "monGene", "monGene2", "monIndex", "mesPoints", "auSol", "maTaille",
-          "ptsTmp", "obDist", "recul", "precPts", "surPlat"]:
+          "ptsTmp", "obDist", "recul", "precPts", "surPlat", "monX"]:
     IA.addvar(n)
-for n in ["monSlot", "monY"]:
+for n in ["monSlot", "monY", "monX"]:
     PLAT.addvar(n)
 for n in ["estClone", "nuageV"]:
     NUAGE.addvar(n)
 for n in ["monSlot", "iLoc", "jLoc", "maGen", "typeTmp",
-          "tailleTmp", "nbEv", "monType"]:
+          "tailleTmp", "nbEv", "monType", "monX"]:
     OBS.addvar(n)
 for n in ["estClone"]:
     POINT.addvar(n)
@@ -390,11 +389,23 @@ flaghat(STAGE, 60, 20,
     ("set", "d\u00e9marr\u00e9", 0),
     ("set", "tailleObstacle", 100),
     ("set", "ecranStats", 0),
+    ("set", "cameraX", 0),
+    ("set", "leaderX", -225),
     ("deleteall", "histo"),
     ("deleteall", SURVG),
     ("deleteall", SURVB),
     ("set", "survivants", 0),
     *hide_mons(MON_GAME + MON_STATS))
+
+# ---- Plateforme : CAMERA qui suit le bot de tete (monde de 4600 px de large)
+# (sur un sprite : le stopother de la scene ne doit pas la tuer)
+flaghat(PLAT, 60, 900,
+    ("forever",
+        ("set", "cameraX", ("op", "-", V("leaderX"), 160)),
+        ("if", ("cmp", "<", V("cameraX"), 0),
+            ("set", "cameraX", 0)),
+        ("if", ("cmp", ">", V("cameraX"), 4200),
+            ("set", "cameraX", 4200))))
 
 # ---- Stage : bouton JOUER -> demarrage immediat avec les reglages actuels
 bcasthat(STAGE, "lancerJeu", 60, 320,
@@ -483,6 +494,7 @@ bcasthat(STAGE, "demarrer", 60, 620,
         ("set", "niveauFini", 0),
         ("broadcast", "nouveauNiveau"),
         ("waituntil", ("cmp", "=", V("niveauFini"), 1)),
+        ("set", "leaderX", -225),
         ("set", "vivants", V("population")),
         ("repeat", V("population"),
             ("change", "indexClones", 1),
@@ -515,7 +527,7 @@ bcasthat(STAGE, "demarrer", 60, 620,
         ("resettimer",),
         ("waituntil", ("or",
             ("cmp", "=", V("vivants"), 0),
-            ("cmp", ">", ("timer",), 30))),
+            ("cmp", ">", ("timer",), 90))),
         ("broadcast", "tue"),
         ("waituntil", ("cmp", "=", V("vivants"), 0)),
         ("set", "nbSurv", ("mathop", "floor",
@@ -578,8 +590,8 @@ def atterri_plat(n):
     return ("if", ("and",
         ("cmp", "=", V("auSol"), 0),
         ("cmp", "<", ("item", "platX", n), 9000),
-        ("cmp", ">", ("xpos",), ("op", "-", ("item", "platX", n), 45)),
-        ("cmp", "<", ("xpos",), ("op", "+", ("item", "platX", n), 45)),
+        ("cmp", ">", V("monX"), ("op", "-", ("item", "platX", n), 45)),
+        ("cmp", "<", V("monX"), ("op", "+", ("item", "platX", n), 45)),
         ("cmp", "<", ("ypos",), ("op", "+", ("item", "platY", n), 14)),
         ("cmp", ">", ("ypos",), ("op", "-", ("item", "platY", n), 12))),
         ("sety", ("op", "+", ("item", "platY", n), 5)),
@@ -590,8 +602,8 @@ def atterri_plat(n):
 def quitte_plat(n):
     return ("if", ("and",
         ("cmp", "<", ("item", "platX", n), 9000),
-        ("cmp", ">", ("xpos",), ("op", "-", ("item", "platX", n), 45)),
-        ("cmp", "<", ("xpos",), ("op", "+", ("item", "platX", n), 45)),
+        ("cmp", ">", V("monX"), ("op", "-", ("item", "platX", n), 45)),
+        ("cmp", "<", V("monX"), ("op", "+", ("item", "platX", n), 45)),
         ("cmp", ">", ("ypos",), ("op", "-", ("item", "platY", n), 10)),
         ("cmp", "<", ("ypos",), ("op", "+", ("item", "platY", n), 40))),
         ("set", "surPlat", 1))
@@ -600,16 +612,16 @@ def quitte_plat(n):
 def scan_devant(n):
     return ("if", ("and",
         ("cmp", "=", ("item", "slotVivant", n), 1),
-        ("cmp", ">", ("item", "slotX", n), ("op", "-", ("xpos",), 12))),
+        ("cmp", ">", ("item", "slotX", n), ("op", "-", V("monX"), 12))),
         ("if", ("cmp", "<",
-            ("op", "-", ("item", "slotX", n), ("xpos",)), V("obDist")),
-            ("set", "obDist", ("op", "-", ("item", "slotX", n), ("xpos",)))))
+            ("op", "-", ("item", "slotX", n), V("monX")), V("obDist")),
+            ("set", "obDist", ("op", "-", ("item", "slotX", n), V("monX")))))
 
 # ---- IA : obstacle deja franchi (compte les obstacles derriere moi)
 def compte_slot(n):
     return ("if", ("and",
         ("cmp", "=", ("item", "slotVivant", n), 1),
-        ("cmp", "<", ("item", "slotX", n), ("op", "-", ("xpos",), 12))),
+        ("cmp", "<", ("item", "slotX", n), ("op", "-", V("monX"), 12))),
         ("change", "ptsTmp", 1))
 
 # ---- IA : vie d'un clone (LES BOTS BOUGENT EUX-MEMES)
@@ -622,19 +634,20 @@ def decision_bot():
         [("ifelse", ("and",
              ("cmp", "<", V("obDist"), V("monGene2")),
              ("cmp", "<", V("recul"), 40)),
-            [("changex", ("op", "*", ("op", "/", V("vitesse"), 3), -1)),
+            [("change", "monX", ("op", "*", ("op", "/", V("vitesse"), 3), -1)),
              ("change", "recul", 1)],
             [("set", "recul", 0),
              ("set", "vy", V(FORCE)),
              ("set", "auSol", 0)])],
-        [("changex", ("op", "/", V("vitesse"), 3))])
+        [("change", "monX", ("op", "/", V("vitesse"), 3))])
 
 clonehat(IA, 60, 20,
     ("set", "monIndex", V("indexClones")),
     ("set", "monGene", ("item", "genes", V("monIndex"))),
     ("set", "monGene2", ("item", "genesB", V("monIndex"))),
     ("show",),
-    ("goto", ("op", "+", -225, ("rand", 0, 15)), -65),
+    ("set", "monX", ("op", "+", -225, ("rand", 0, 15))),
+    ("goto", ("op", "-", V("monX"), V("cameraX")), -65),
     ("set", "vy", 0),
     ("set", "mesPoints", 0),
     ("set", "auSol", 1),
@@ -667,17 +680,20 @@ clonehat(IA, 60, 20,
             scan_devant(4), scan_devant(5), scan_devant(6),
             ("ifelse", ("cmp", ">", ("rand", 1, 100), V("apprentissage")),
                 [("if", ("cmp", "=", ("rand", 1, 4), 1),
-                    ("changex", ("op", "*", ("op", "/", V("vitesse"), 9), -1))),
+                    ("change", "monX", ("op", "*", ("op", "/", V("vitesse"), 9), -1))),
                  ("if", ("cmp", ">", ("rand", 1, 4), 2),
-                    ("changex", ("op", "/", V("vitesse"), 9))),
+                    ("change", "monX", ("op", "/", V("vitesse"), 9))),
                  ("if", ("cmp", "<", ("rand", 1, 100), 8),
                     ("set", "vy", V(FORCE)),
                     ("set", "auSol", 0))],
                 [decision_bot()])),
         ("if", ("cmp", "=", V("auSol"), 0),
-            ("changex", ("op", "/", V("vitesse"), 3))),
-        ("if", ("cmp", "<", ("xpos",), -235),
-            ("setx", -235)),
+            ("change", "monX", ("op", "/", V("vitesse"), 3))),
+        ("if", ("cmp", "<", V("monX"), -235),
+            ("set", "monX", -235)),
+        ("if", ("cmp", ">", V("monX"), V("leaderX")),
+            ("set", "leaderX", V("monX"))),
+        ("setx", ("op", "-", V("monX"), V("cameraX"))),
         ("set", "ptsTmp", 0),
         compte_slot(1), compte_slot(2), compte_slot(3),
         compte_slot(4), compte_slot(5), compte_slot(6),
@@ -685,7 +701,7 @@ clonehat(IA, 60, 20,
         ("if", ("cmp", ">", V("mesPoints"), V("precPts")),
             ("broadcast", "bravo")),
         ("set", "precPts", V("mesPoints")),
-        ("if", ("cmp", ">", ("xpos",), 225),
+        ("if", ("cmp", ">", V("monX"), 4400),
             ("replace", "fitness", V("monIndex"), ("op", "+", V("mesPoints"), V(BONUS))),
             ("change", "vivants", -1),
             ("hide",),
@@ -877,9 +893,10 @@ def cherche_plat():
 # dernier a franchi la ligne d'arrivee
 def etape_niveau():
     return (
-        ("set", "xSpawn", ("op", "+", -200,
+        ("set", "xSpawn", ("op", "+", 300,
             ("op", "+", ("op", "*",
-                ("op", "/", 440, ("op", "+", V("nbEv"), 1)), V("iLoc")),
+                ("op", "/", 4000, ("op", "+", V("nbEv"), 1)),
+                ("op", "-", V("iLoc"), 1)),
                 ("rand", -8, 8)))),
         ("set", "typeTmp", ("rand", 1, 4)),
         ("if", ("and", ("cmp", "<", V("typeTmp"), 4), ("cmp", "=", V("niveau"), 1)),
@@ -941,15 +958,17 @@ clonehat(OBS, 60, 900,
     ("set", "monSlot", V("slotIdx")),
     ("set", "maTaille", V("tailleObstacle")),
     ("set", "monType", V("typeObstacle")),
+    ("set", "monX", V("xSpawn")),
     ("ifelse", ("cmp", ">", V("monSlot"), 0),
-        [("goto", V("xSpawn"), ("op", "+", -80,
+        [("goto", ("op", "-", V("monX"), V("cameraX")), ("op", "+", -80,
             ("op", "/", ("op", "*", 30, V("maTaille")), 100))),
          ("setsize", V("maTaille")),
          ("if", ("cmp", "=", V("monType"), 1), ("costume", "cactus")),
          ("if", ("cmp", "=", V("monType"), 2), ("costume", "rocher")),
          ("if", ("cmp", "=", V("monType"), 3), ("costume", "buisson")),
          ("show",),
-         ("replace", "slotX", V("monSlot"), V("xSpawn"))],
+         ("replace", "slotX", V("monSlot"), V("monX")),
+         ("forever", ("setx", ("op", "-", V("monX"), V("cameraX"))))],
         [("deleteclone",)]))
 
 # ---- Obstacle : fin forcee (timeout de generation)
@@ -975,11 +994,13 @@ backdrophat(PLAT, "Stats", 60, 180, ("hide",))
 clonehat(PLAT, 60, 700,
     ("set", "monSlot", V("platIdx")),
     ("set", "monY", V("hauteurPlat")),
+    ("set", "monX", V("xSpawn")),
     ("ifelse", ("cmp", ">", V("monSlot"), 0),
-        [("goto", V("xSpawn"), V("monY")),
+        [("goto", ("op", "-", V("monX"), V("cameraX")), V("monY")),
          ("show",),
-         ("replace", "platX", V("monSlot"), V("xSpawn")),
-         ("replace", "platY", V("monSlot"), V("monY"))],
+         ("replace", "platX", V("monSlot"), V("monX")),
+         ("replace", "platY", V("monSlot"), V("monY")),
+         ("forever", ("setx", ("op", "-", V("monX"), V("cameraX"))))],
         [("deleteclone",)]))
 
 bcasthat(PLAT, "tue", 460, 100,

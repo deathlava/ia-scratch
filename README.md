@@ -12,7 +12,13 @@ exactement le même niveau**. Ce sont **les IA qui se déplacent elles-mêmes** 
 courent vers la droite, **reculent à gauche** pour prendre de l'élan, sautent par-dessus
 les obstacles et peuvent **atterrir sur les îles flottantes** (mais retombent dès qu'ils
 en sortent — impossible de rester en l'air). Le niveau change dès que
-**tous les bots sont morts ou ont franchi la ligne d'arrivée** (à droite de l'écran).
+**tous les bots sont morts ou ont franchi la ligne d'arrivée**.
+
+🌍 **La map est 10 fois plus grande** : le parcours fait **4600 px** (au lieu d'un seul
+écran) et **défile** — une **caméra suit en permanence le bot le plus avancé**. Les
+obstacles, les îles et les bots sont répartis sur tout le parcours, et la ligne d'arrivée
+est tout au bout (x = 4400). Chaque génération dure au maximum **90 secondes**
+(timeout de sécurité), le temps de traverser le grand monde.
 
 ## ▶️ Comment ouvrir le jeu
 
@@ -66,7 +72,8 @@ niveau augmente avec une bannière **⭐ NIVEAU SUPÉRIEUR !**, et :
 
 Chaque niveau est **tiré au hasard une seule fois au début de la génération, AVANT que
 les bots n'apparaissent** (le niveau est entièrement construit, puis seulement les IA
-sont créées) : type d'obstacle, position fixe de chaque événement (répartis sur l'écran),
+sont créées) : type d'obstacle, position fixe de chaque événement (répartis sur tout le
+parcours de 4600 px),
 taille des cactus, hauteur des îles. **Rien ne bouge** : les obstacles restent à leur place toute la
 génération (sélection équitable — tout le monde court le même monde fixe). Le niveau se
 termine quand **tous les bots sont morts** ou que **le dernier a franchi la ligne
