@@ -132,6 +132,8 @@ Compteurs affichés :
 - **gène du meilleur** : la distance de saut de la meilleure IA — c'est LE chiffre à
   regarder : quand il se stabilise, l'IA a « compris »
 - **gène recul** : de combien la meilleure IA recule avant de sauter (prise d'élan)
+- **gène double** : la chance de double saut en l'air de la meilleure IA
+- **gène dash** : la chance de dash (boost de vitesse) de la meilleure IA
 - **vitesse** : vitesse de course des bots
 - **population / mutation / intervalle** : tes réglages
 - **force saut / gravité / bonus arrivée / pénalité / taille obs** : tes réglages physiques
@@ -168,7 +170,7 @@ ont de chances d'être copiés dans la génération suivante.
 
 ## 🧠 Comment ça marche (les bots deviennent forts)
 
-Chaque IA possède **3 gènes** lus par **3 canaux indépendants** — les canaux peuvent
+Chaque IA possède **5 gènes** lus par des **canaux indépendants** — les canaux peuvent
 s'activer **en même temps** : un bot peut donc marcher **et** sauter **et** reculer
 (2 ou 3 actions à la fois) :
 
@@ -177,12 +179,18 @@ s'activer **en même temps** : un bot peut donc marcher **et** sauter **et** rec
   (prise d'élan) pendant quelques instants
 - **gène marche** : le canal marche — le **signe** donne la **direction** (négatif = il part
   à gauche !) et la **valeur** la chance de marcher à chaque instant
+- **gène double** : la chance de **double saut** — re-sauter en l'air pour franchir les gros murs
+- **gène dash** : la chance de **dash** — un coup de boost horizontal en l'air pour franchir
+  les grands écarts
 
 - **Génération 1** : les bots ne savent **ni où aller, ni comment marcher, ni comment
-  sauter** — leurs gènes sont **totalement aléatoires** (la moitié partent à gauche ou
-  restent plantés là, beaucoup ne sautent jamais) et l'apprentissage n'est qu'à
-  **15 %** : la plupart hésitent sur place, font des pas de travers, sautent dans le
-  vide ou foncent dans le premier obstacle. 😵
+  sauter, ni se servir de leurs capacités** — leurs gènes sont **totalement aléatoires**
+  (la moitié partent à gauche ou restent plantés là, beaucoup ne sautent jamais) et
+  l'apprentissage n'est qu'à **15 %** : la plupart hésitent sur place, font des pas de
+  travers, sautent dans le vide ou foncent dans le premier obstacle. Les **capacités
+  spéciales (double saut, dash) restent verrouillées** tant que l'apprentissage est
+  trop bas : les bots ont des gènes de capacité aléatoires mais **ne savent pas s'en
+  servir** — ils les découvriront en évoluant. 😵
 - L'**apprentissage** monte à chaque génération (+10 %) : à la génération 9, les bots ne
   font plus n'importe quoi et n'écoutent que leurs gènes (le compteur **apprentissage**
   s'affiche en jeu).
@@ -193,6 +201,9 @@ s'activer **en même temps** : un bot peut donc marcher **et** sauter **et** rec
   (**sélection naturelle + mutation**).
 - La **vitesse augmente** à chaque génération et le **niveau monte** quand le record
   s'améliore → les bots doivent continuer à s'adapter.
+- Les niveaux sont **chargés d'obstacles** : jusqu'à **22 événements par niveau**
+  (cactus, rochers, buissons, murs, piques, îles) + des **obstacles bonus** générés
+  en plus, serrés les uns contre les autres.
 
 Au bout de quelques générations (passe en turbo !), les gènes se stabilisent et toute la
 population enchaîne sauts et prises d'élan — les bots cons sont devenus des champions. 📈
