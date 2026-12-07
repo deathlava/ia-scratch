@@ -137,7 +137,10 @@ Chaque IA gagne des **récompenses** pendant sa vie, et c'est ça qui guide l'é
 | Événement | Récompense | Effet visuel |
 |---|---|---|
 | Elle dépasse un obstacle | **+1** | pop-up **+1 ⭐** doré |
-| Elle franchit la ligne d'arrivée | **+ bonus arrivée** | bannière **🏁 ARRIVÉE !** |
+| Elle ramasse une **pièce dorée** (au sol après certains obstacles ou posée sur une île) | **+2** | pop-up **+1 ⭐** doré |
+| Elle atteint une **île** pour la première fois | **+1** | pop-up **+1 ⭐** doré |
+| Elle franchit la ligne d'arrivée **avec au moins 1 récompense** | **+ bonus arrivée** | bannière **🏁 ARRIVÉE !** |
+| Elle franchit la ligne d'arrivée **avec 0 récompense** | **MORTE** (fitness 0, jamais sauvée) | croix **✗** rouge |
 | Elle meurt sur un obstacle | **− pénalité** | croix **✗** rouge |
 
 À la fin de chaque génération, la récompense de la meilleure IA est ajoutée à la

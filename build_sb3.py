@@ -12,14 +12,14 @@ BCAST = {"tue": "bc_tue", "demarrer": "bc_demarrer",
          "retourMenu": "bc_retourmenu", "options": "bc_options",
          "niveauUp": "bc_niveauup", "nouveauNiveau": "bc_nouveauniveau",
          "bravo": "bc_bravo", "oups": "bc_oups", "arrivee": "bc_arrivee",
-         "selection": "bc_selection",
+         "selection": "bc_selection", "piecesPretes": "bc_piecespretes",
          "majGraph": "bc_majgraph", "effacePoints": "bc_effacepoints"}
 BC_NAME = {"tue": "tue", "demarrer": "d\u00e9marrer",
            "lancerJeu": "lancerJeu", "voirStats": "voirStats",
            "retourMenu": "retourMenu", "options": "options",
            "niveauUp": "niveauSup\u00e9rieur", "nouveauNiveau": "nouveau niveau",
            "bravo": "bravo +1", "oups": "oups", "arrivee": "arriv\u00e9e +20",
-           "selection": "s\u00e9lection",
+           "selection": "s\u00e9lection", "piecesPretes": "pi\u00e8ces pr\u00eates",
            "majGraph": "maj graphique", "effacePoints": "efface points"}
 
 # ---------------------------------------------------------------- compiler
@@ -326,13 +326,18 @@ for n in ["g\u00e9n\u00e9ration", "record", "vitesse", "vivants", "indexClones",
     STAGE.addvar(n)
 for n in ["genes", "genesB", "genesC", "fitness", "slotX", "slotVivant", "platX", "platY",
           "lvlType", "lvlD", "lvlHaut", "lvlTaille", "histo",
-          "survivants saut", "survivants recul", "survivants marche"]:
+          "survivants saut", "survivants recul", "survivants marche",
+          "piecesX", "piecesY"]:
     STAGE.addlist(n)
 for n in ["platIdx", "hauteurPlat"]:
     STAGE.addvar(n)
 for n in ["vy", "monGene", "monGene2", "monGeneC", "monIndex", "mesPoints", "auSol", "maTaille",
-          "ptsTmp", "obDist", "recul", "precPts", "surPlat", "monX"]:
+          "ptsTmp", "obDist", "recul", "precPts", "surPlat", "monX",
+          "bonusPts", "pieceRecu", "platRecu"]:
     IA.addvar(n)
+PIECE = Target("Piece")
+for n in ["pX", "pY", "pLoc", "pClone"]:
+    PIECE.addvar(n)
 for n in ["monSlot", "monY", "monX"]:
     PLAT.addvar(n)
 for n in ["estClone", "nuageV"]:
@@ -691,6 +696,9 @@ clonehat(IA, 60, 20,
     ("goto", ("op", "-", V("monX"), V("cameraX")), -65),
     ("set", "vy", 0),
     ("set", "mesPoints", 0),
+    ("set", "bonusPts", 0),
+    ("set", "pieceRecu", 0),
+    ("set", "platRecu", 0),
     ("set", "auSol", 1),
     ("set", "recul", 0),
     ("set", "precPts", 0),
@@ -717,6 +725,18 @@ clonehat(IA, 60, 20,
             ("cmp", ">", ("ypos",), -63),
             ("cmp", "=", V("surPlat"), 0)),
             ("set", "auSol", 0)),
+        ("if", ("and",
+            ("cmp", "=", V("platRecu"), 0),
+            ("and",
+                ("cmp", "=", V("auSol"), 1),
+                ("cmp", ">", V("surPlat"), 0))),
+            ("set", "platRecu", 1),
+            ("change", "bonusPts", 1)),
+        ("if", ("and",
+            ("cmp", "=", V("pieceRecu"), 0),
+            ("touching", "Piece")),
+            ("set", "pieceRecu", 1),
+            ("change", "bonusPts", 2)),
         ("if", ("cmp", "=", V("auSol"), 1),
             ("set", "obDist", 9999),
             scan_devant(1), scan_devant(2), scan_devant(3),
@@ -749,15 +769,19 @@ clonehat(IA, 60, 20,
         compte_slot(4), compte_slot(5), compte_slot(6),
         compte_slot(7), compte_slot(8), compte_slot(9), compte_slot(10),
         compte_slot(11), compte_slot(12), compte_slot(13), compte_slot(14),
-        ("set", "mesPoints", V("ptsTmp")),
+        ("set", "mesPoints", ("op", "+", V("ptsTmp"), V("bonusPts"))),
         ("if", ("cmp", ">", V("mesPoints"), V("precPts")),
             ("broadcast", "bravo")),
         ("set", "precPts", V("mesPoints")),
         ("if", ("cmp", ">", V("monX"), 4400),
-            ("replace", "fitness", V("monIndex"), ("op", "+", V("mesPoints"), V(BONUS))),
+            ("ifelse", ("cmp", ">", V("mesPoints"), 0),
+                [("replace", "fitness", V("monIndex"),
+                    ("op", "+", V("mesPoints"), V(BONUS))),
+                 ("broadcast", "arrivee")],
+                [("replace", "fitness", V("monIndex"), 0),
+                 ("broadcast", "oups")]),
             ("change", "vivants", -1),
             ("hide",),
-            ("broadcast", "arrivee"),
             ("deleteclone",)),
         ("if", ("touching", "Obstacle"),
             ("replace", "fitness", V("monIndex"), 0),
@@ -994,13 +1018,20 @@ def etape_niveau():
             ("addlist", "lvlHaut", 40),
             ("addlist", "lvlTaille", V(TOBS)),
             ("set", "xPrev", ("op", "+", V("xSpawn"), 70))),
+        ("if", ("cmp", "=", V("typeTmp"), 4),
+            ("ifelse", ("cmp", "<", ("rand", 1, 100), 40),
+                [("addlist", "lvlType", 6),
+                 ("addlist", "lvlD", V("xSpawn")),
+                 ("addlist", "lvlHaut", ("op", "+", V("hautTmp"), 20)),
+                 ("addlist", "lvlTaille", V(TOBS))],
+                [("if", ("cmp", "<", ("rand", 1, 100), 40),
+                    ("addlist", "piecesX", V("xSpawn")),
+                    ("addlist", "piecesY", ("op", "+", V("hautTmp"), 20)))])),
         ("if", ("and",
-            ("cmp", "=", V("typeTmp"), 4),
-            ("cmp", "<", ("rand", 1, 100), 40)),
-            ("addlist", "lvlType", 6),
-            ("addlist", "lvlD", V("xSpawn")),
-            ("addlist", "lvlHaut", ("op", "+", V("hautTmp"), 20)),
-            ("addlist", "lvlTaille", V(TOBS))))
+            ("cmp", "<", V("typeTmp"), 4),
+            ("cmp", "<", ("rand", 1, 100), 25)),
+            ("addlist", "piecesX", ("op", "+", V("xSpawn"), 80)),
+            ("addlist", "piecesY", -42)))
 
 bcasthat(OBS, "nouveauNiveau", 60, 20,
     ("set", "maGen", V(G)),
@@ -1008,6 +1039,8 @@ bcasthat(OBS, "nouveauNiveau", 60, 20,
     ("deleteall", "lvlD"),
     ("deleteall", "lvlHaut"),
     ("deleteall", "lvlTaille"),
+    ("deleteall", "piecesX"),
+    ("deleteall", "piecesY"),
     ("set", "nbEv", 2),
     ("change", "nbEv", ("op", "*", V("niveau"), 2)),
     ("if", ("cmp", ">", V("nbEv"), 14),
@@ -1047,6 +1080,8 @@ bcasthat(OBS, "nouveauNiveau", 60, 20,
         ("cmp", "=", V("d\u00e9marr\u00e9"), 0),
         ("cmp", "<", V(G), V("maGen"))),
         ("broadcast", "tue")),
+    ("if", ("cmp", "=", V("d\u00e9marr\u00e9"), 1),
+        ("broadcast", "piecesPretes")),
     ("set", "niveauFini", 1))
 
 # ---- Obstacle : vie d'un clone (IMMOBILE : pose une fois a sa place fixe)
@@ -1088,6 +1123,37 @@ clonehat(OBS, 60, 900,
 # garde-fou : l'original (monSlot = 0) ne fait rien
 bcasthat(OBS, "tue", 460, 20,
     ("if", ("cmp", ">", V("monSlot"), 0),) + libere_slot() + (("deleteclone",),))
+
+# ---- Piece : pieces dorees a ramasser (+2 recompense par IA qui la touche)
+# posees par le generateur (apres certains obstacles au sol, sur certaines iles)
+# : immobiles, suivent la camera, se cachent derriere elle, supprimees a la fin
+# de la generation. Chaque bot ne ramasse chaque piece qu'une fois (pieceRecu).
+flaghat(PIECE, 60, 20, ("hide",))
+backdrophat(PIECE, "Menu", 60, 100, ("hide",))
+backdrophat(PIECE, "Stats", 60, 180, ("hide",))
+bcasthat(PIECE, "piecesPretes", 60, 260,
+    ("set", "pClone", 0),
+    ("set", "pLoc", 0),
+    ("repeatuntil", ("or",
+        ("cmp", ">", V("pLoc"), ("length", "piecesX")),
+        ("cmp", "=", V("d\u00e9marr\u00e9"), 0)),
+        ("change", "pLoc", 1),
+        ("if", ("not", ("cmp", ">", V("pLoc"), ("length", "piecesX"))),
+            ("set", "pX", ("item", "piecesX", V("pLoc"))),
+            ("set", "pY", ("item", "piecesY", V("pLoc"))),
+            ("cloneof", "_myself_"))))
+bcasthat(PIECE, "tue", 460, 460,
+    ("if", ("cmp", ">", V("pClone"), 0),
+        ("deleteclone",)))
+clonehat(PIECE, 60, 700,
+    ("set", "pClone", 1),
+    ("goto", ("op", "-", V("pX"), V("cameraX")), V("pY")),
+    ("show",),
+    ("forever",
+        ("setx", ("op", "-", V("pX"), V("cameraX"))),
+        ("ifelse", ("cmp", "<", ("op", "-", V("pX"), V("cameraX")), -280),
+            [("hide",)],
+            [("show",)])))
 
 # ---- Plateforme : iles flottantes (6 slots max)
 # chaque plateforme publie sa position reelle dans platX/platY a chaque image :
@@ -1345,6 +1411,13 @@ PIQUE_SVG = svg(24, 60,
     '<polygon points="4.5,36 6,42 3,42" fill="#ff4d4d" opacity="0.7"/>'
     '<polygon points="12,30 13.5,38 10.5,38" fill="#ff2e2e" opacity="0.8"/>')
 
+PIECE_SVG = svg(18, 18,
+    '<circle cx="9" cy="9" r="8" fill="#f4c430" stroke="#a8821a" stroke-width="2"/>'
+    '<circle cx="9" cy="9" r="4.6" fill="#ffe066" stroke="#c9971c" stroke-width="1"/>'
+    '<path d="M 6.5 6 Q 9 3.5 11.5 6" stroke="#fff3b0" stroke-width="1.4" fill="none" stroke-linecap="round"/>'
+    '<text x="9" y="12.4" font-size="7.5" font-family="Arial" font-weight="bold" '
+    'fill="#7a5a00" text-anchor="middle">+</text>')
+
 POINT_SVG = svg(10, 10,
     '<circle cx="5" cy="5" r="3.6" fill="#f4c430" stroke="#a8821a" stroke-width="1.6"/>')
 
@@ -1374,13 +1447,14 @@ md_bu, f_bu, d_bu = asset(BUISSON_SVG)
 md_pt, f_pt, d_pt = asset(POINT_SVG)
 md_mu, f_mu, d_mu = asset(MUR_SVG)
 md_pi, f_pi, d_pi = asset(PIQUE_SVG)
+md_piece, f_piece, d_piece = asset(PIECE_SVG)
 
 ALL_ASSETS = [(f_bg, d_bg), (f_jeu, d_jeu), (f_stats, d_stats), (f_ia, d_ia),
               (f_ob, d_ob), (f_play, d_play), (f_statbtn, d_statbtn),
               (f_back, d_back), (f_opt, d_opt), (f_cloud, d_cloud),
               (f_band, d_band), (f_plat, d_plat), (f_pp, d_pp), (f_pc, d_pc),
               (f_pa, d_pa), (f_ps, d_ps), (f_ro, d_ro), (f_bu, d_bu),
-              (f_pt, d_pt), (f_mu, d_mu), (f_pi, d_pi)]
+              (f_pt, d_pt), (f_mu, d_mu), (f_pi, d_pi), (f_piece, d_piece)]
 
 # ---------------------------------------------------------------- targets json
 def costume(name, md5ext, cx, cy):
@@ -1530,6 +1604,15 @@ pop = {
     "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
 }
 
+piece = {
+    "isStage": False, "name": "Piece",
+    "variables": vars_dict(PIECE), "lists": {}, "broadcasts": BROADCASTS,
+    "blocks": PIECE.blocks, "comments": {}, "currentCostume": 0,
+    "costumes": [costume("Piece", f_piece, 9, 9)], "sounds": [], "volume": 100,
+    "layerOrder": 6, "visible": False, "x": 300, "y": -40, "size": 100,
+    "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
+}
+
 point = {
     "isStage": False, "name": "Point",
     "variables": vars_dict(POINT), "lists": {}, "broadcasts": BROADCASTS,
@@ -1540,7 +1623,7 @@ point = {
 }
 
 project = {
-    "targets": [stage, nuage, plat, obs, ia, btn_play, btn_stats, btn_opt,
+    "targets": [stage, nuage, plat, obs, piece, ia, btn_play, btn_stats, btn_opt,
                 btn_back, annonce, pop, point],
     "monitors": monitors,
     "extensions": [],
