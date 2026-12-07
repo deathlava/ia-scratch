@@ -293,6 +293,7 @@ BTN_OPT = Target("BoutonOptions")
 BTN_BACK = Target("BoutonRetour")
 NUAGE = Target("Nuage")
 ANNONCE = Target("Annonce")
+PLAT = Target("Plateforme")
 
 for n in ["g\u00e9n\u00e9ration", "record", "vitesse", "vivants", "indexClones",
           "obstaclePresent", "obstacleX", "obXtmp", "obPtmp", "geneTmp", "i", "bestI", "bestFit",
@@ -300,10 +301,14 @@ for n in ["g\u00e9n\u00e9ration", "record", "vitesse", "vivants", "indexClones",
           "niveau", "pat", "tailleObstacle",
           "g\u00e8ne du meilleur"]:
     STAGE.addvar(n)
-for n in ["genes", "fitness", "slotX", "slotVivant"]:
+for n in ["genes", "fitness", "slotX", "slotVivant", "platX", "platY"]:
     STAGE.addlist(n)
-for n in ["vy", "monGene", "monIndex", "mesPoints", "auSol", "maTaille"]:
+for n in ["platIdx", "hauteurPlat"]:
+    STAGE.addvar(n)
+for n in ["vy", "monGene", "monIndex", "mesPoints", "auSol", "maTaille", "surPlat"]:
     IA.addvar(n)
+for n in ["monSlot", "monY", "jLoc2"]:
+    PLAT.addvar(n)
 for n in ["estClone", "nuageV"]:
     NUAGE.addvar(n)
 for n in ["compt\u00e9", "monSlot", "iLoc", "jLoc"]:
@@ -430,6 +435,34 @@ bcasthat(STAGE, "demarrer", 60, 620,
                 ("set", "vitesse", 12)),
             ("broadcast", "niveauUp"))))
 
+# ---- IA : atterrissage sur les plateformes (platformeur infini)
+# les plateformes publient platX/platY ; scan deroule des 6 slots
+def atterri_slot(n):
+    return ("if", ("and",
+        ("cmp", "<", ("item", "platX", n), 9000),
+        ("and",
+            ("cmp", "<", ("op", "-", ("xpos",), ("item", "platX", n)), 45),
+            ("and",
+                ("cmp", ">", ("op", "-", ("xpos",), ("item", "platX", n)), -45),
+                ("and",
+                    ("cmp", "<", ("op", "-", ("ypos",), ("op", "+", ("item", "platY", n), 22)), 14),
+                    ("cmp", ">", ("op", "-", ("ypos",), ("op", "+", ("item", "platY", n), 22)), -10))))),
+        ("sety", ("op", "+", ("item", "platY", n), 22)),
+        ("set", "vy", 0),
+        ("set", "auSol", 1))
+
+def sur_slot(n):
+    return ("if", ("and",
+        ("cmp", "<", ("item", "platX", n), 9000),
+        ("and",
+            ("cmp", "<", ("op", "-", ("xpos",), ("item", "platX", n)), 45),
+            ("and",
+                ("cmp", ">", ("op", "-", ("xpos",), ("item", "platX", n)), -45),
+                ("and",
+                    ("cmp", "<", ("op", "-", ("ypos",), ("op", "+", ("item", "platY", n), 22)), 8),
+                    ("cmp", ">", ("op", "-", ("ypos",), ("op", "+", ("item", "platY", n), 22)), -8))))),
+        ("set", "surPlat", 1))
+
 # ---- IA : vie d'un clone
 # le clone recopie lui-meme indexClones (global) : la boucle de la scene rend la
 # main apres chaque iteration, donc la valeur lue est bien celle de sa creation
@@ -449,6 +482,16 @@ clonehat(IA, 60, 20,
                 ("sety", -65),
                 ("set", "vy", 0),
                 ("set", "auSol", 1))),
+        ("if", ("and", ("cmp", "=", V("auSol"), 0), ("cmp", "<", V("vy"), 0)),
+            atterri_slot(1), atterri_slot(2), atterri_slot(3),
+            atterri_slot(4), atterri_slot(5), atterri_slot(6)),
+        ("if", ("and", ("cmp", "=", V("auSol"), 1), ("cmp", ">", ("ypos",), -30)),
+            ("changex", ("op", "*", V("vitesse"), -1)),
+            ("set", "surPlat", 0),
+            sur_slot(1), sur_slot(2), sur_slot(3),
+            sur_slot(4), sur_slot(5), sur_slot(6),
+            ("if", ("cmp", "=", V("surPlat"), 0),
+                ("set", "auSol", 0))),
         ("if", ("cmp", "=", V("auSol"), 1),
             ("if", ("and",
                 ("cmp", "=", V("obstaclePresent"), 1),
@@ -623,6 +666,53 @@ clonehat(OBS, 60, 900,
 bcasthat(OBS, "tue", 460, 20,
     ("if", ("cmp", ">", V("monSlot"), 0),) + libere_slot() + (("deleteclone",),))
 
+# ---- Plateforme : generateur infini d'iles flottantes (6 slots max)
+# chaque plateforme publie sa position reelle dans platX/platY a chaque image :
+# les IA y atterrissent dessus (platformeur infini auto-genere)
+flaghat(PLAT, 60, 20,
+    ("hide",),
+    ("deleteall", "platX"),
+    ("deleteall", "platY"),
+    ("repeat", 6,
+        ("addlist", "platX", 9999),
+        ("addlist", "platY", 0)),
+    ("waituntil", ("cmp", "=", V("d\u00e9marr\u00e9"), 1)),
+    ("forever",
+        ("waituntil", ("cmp", "=", V("d\u00e9marr\u00e9"), 1)),
+        ("set", "jLoc2", 1),
+        ("set", "platIdx", 0),
+        ("repeatuntil", ("or",
+            ("cmp", ">", V("platIdx"), 0),
+            ("cmp", ">", V("jLoc2"), 6)),
+            ("ifelse", ("cmp", "=", ("item", "platX", V("jLoc2")), 9999),
+                [("set", "platIdx", V("jLoc2"))],
+                [("change", "jLoc2", 1)])),
+        ("if", ("cmp", ">", V("platIdx"), 0),
+            ("set", "hauteurPlat", ("rand", -20, 10)),
+            ("cloneof", "_myself_")),
+        ("wait", ("rand", 1, 2.2))))
+
+backdrophat(PLAT, "Menu", 60, 100, ("hide",))
+backdrophat(PLAT, "Stats", 60, 180, ("hide",))
+
+clonehat(PLAT, 60, 700,
+    ("set", "monSlot", V("platIdx")),
+    ("set", "monY", V("hauteurPlat")),
+    ("if", ("cmp", ">", V("monSlot"), 0),
+        ("goto", 300, V("monY")),
+        ("show",),
+        ("repeatuntil", ("cmp", "<", ("xpos",), -280),
+            ("changex", ("op", "*", V("vitesse"), -1)),
+            ("replace", "platX", V("monSlot"), ("xpos",)),
+            ("replace", "platY", V("monSlot"), ("ypos",))),
+        ("replace", "platX", V("monSlot"), 9999),
+        ("deleteclone",)))
+
+bcasthat(PLAT, "tue", 460, 100,
+    ("if", ("cmp", ">", V("monSlot"), 0),
+        ("replace", "platX", V("monSlot"), 9999),
+        ("deleteclone",)))
+
 # ---------------------------------------------------------------- assets
 def svg(w, h, body):
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" '
@@ -671,7 +761,7 @@ MENU_BG = svg(480, 360,
     '<text x="240" y="158" font-family="sans-serif" font-size="14" fill="#c9d4ff" '
     'text-anchor="middle">Des robots tr\u00e8s cons au d\u00e9part qui deviennent des champions</text>'
     '<text x="240" y="178" font-family="sans-serif" font-size="13" fill="#8f9bd0" '
-    'text-anchor="middle">g\u00e9n\u00e9ration apr\u00e8s g\u00e9n\u00e9ration \u2022 niveaux auto-g\u00e9n\u00e9r\u00e9s</text>'
+    'text-anchor="middle">platformeur infini \u2022 niveaux g\u00e9n\u00e9r\u00e9s tout seuls</text>'
     '<text x="240" y="330" font-family="sans-serif" font-size="13" fill="#8f9bd0" '
     'text-anchor="middle">Astuce : Maj + drapeau vert = mode turbo (\u00e9volution 5\u00d7 plus rapide)</text>'
     '<text x="240" y="255" font-family="sans-serif" font-size="13" font-weight="bold" '
@@ -746,6 +836,13 @@ CLOUD_SVG = svg(90, 40,
     '<ellipse cx="55" cy="20" rx="26" ry="14" fill="#ffffff" opacity="0.9"/>'
     '<ellipse cx="70" cy="28" rx="18" ry="10" fill="#ffffff" opacity="0.9"/>')
 
+PLAT_SVG = svg(100, 18,
+    '<rect x="1" y="5" width="98" height="12" rx="4" fill="#8a5a2b" stroke="#5c3a17" stroke-width="2"/>'
+    '<rect x="1" y="1" width="98" height="9" rx="4" fill="#6fcf4f" stroke="#3f8d26" stroke-width="2"/>'
+    '<line x1="28" y1="16" x2="28" y2="12" stroke="#5c3a17" stroke-width="2"/>'
+    '<line x1="52" y1="17" x2="52" y2="12" stroke="#5c3a17" stroke-width="2"/>'
+    '<line x1="74" y1="16" x2="74" y2="12" stroke="#5c3a17" stroke-width="2"/>')
+
 BAND_SVG = svg(300, 70,
     '<rect x="6" y="10" width="300" height="64" rx="16" fill="#000000" opacity="0.35"/>'
     '<rect x="3" y="3" width="300" height="64" rx="16" fill="#ffcf3d" stroke="#b8860b" stroke-width="4"/>'
@@ -768,11 +865,12 @@ md_back, f_back, d_back = asset(BACK_SVG)
 md_opt, f_opt, d_opt = asset(OPT_SVG)
 md_cloud, f_cloud, d_cloud = asset(CLOUD_SVG)
 md_band, f_band, d_band = asset(BAND_SVG)
+md_plat, f_plat, d_plat = asset(PLAT_SVG)
 
 ALL_ASSETS = [(f_bg, d_bg), (f_jeu, d_jeu), (f_stats, d_stats), (f_ia, d_ia),
               (f_ob, d_ob), (f_play, d_play), (f_statbtn, d_statbtn),
               (f_back, d_back), (f_opt, d_opt), (f_cloud, d_cloud),
-              (f_band, d_band)]
+              (f_band, d_band), (f_plat, d_plat)]
 
 # ---------------------------------------------------------------- targets json
 def costume(name, md5ext, cx, cy):
@@ -805,7 +903,7 @@ ia = {
     "variables": vars_dict(IA), "lists": {}, "broadcasts": BROADCASTS,
     "blocks": IA.blocks, "comments": {}, "currentCostume": 0,
     "costumes": [costume("IA", f_ia, 13, 13)], "sounds": [], "volume": 100,
-    "layerOrder": 3, "visible": False, "x": -300, "y": 200, "size": 100,
+    "layerOrder": 4, "visible": False, "x": -300, "y": 200, "size": 100,
     "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
 }
 
@@ -814,7 +912,7 @@ obs = {
     "variables": vars_dict(OBS), "lists": {}, "broadcasts": BROADCASTS,
     "blocks": OBS.blocks, "comments": {}, "currentCostume": 0,
     "costumes": [costume("Obstacle", f_ob, 12, 30)], "sounds": [], "volume": 100,
-    "layerOrder": 2, "visible": False, "x": 300, "y": -50, "size": 100,
+    "layerOrder": 3, "visible": False, "x": 300, "y": -50, "size": 100,
     "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
 }
 
@@ -824,6 +922,15 @@ nuage = {
     "blocks": NUAGE.blocks, "comments": {}, "currentCostume": 0,
     "costumes": [costume("Nuage", f_cloud, 45, 20)], "sounds": [], "volume": 100,
     "layerOrder": 1, "visible": False, "x": -60, "y": 120, "size": 100,
+    "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
+}
+
+plat = {
+    "isStage": False, "name": "Plateforme",
+    "variables": vars_dict(PLAT), "lists": {}, "broadcasts": BROADCASTS,
+    "blocks": PLAT.blocks, "comments": {}, "currentCostume": 0,
+    "costumes": [costume("Plateforme", f_plat, 50, 9)], "sounds": [], "volume": 100,
+    "layerOrder": 2, "visible": False, "x": 300, "y": 0, "size": 100,
     "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
 }
 
@@ -861,7 +968,7 @@ btn_play = {
     "variables": {}, "lists": {}, "broadcasts": BROADCASTS,
     "blocks": BTN_PLAY.blocks, "comments": {}, "currentCostume": 0,
     "costumes": [costume("JOUER", f_play, 85, 25)], "sounds": [], "volume": 100,
-    "layerOrder": 4, "visible": False, "x": 0, "y": 15, "size": 100,
+    "layerOrder": 5, "visible": False, "x": 0, "y": 15, "size": 100,
     "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
 }
 
@@ -870,7 +977,7 @@ btn_stats = {
     "variables": {}, "lists": {}, "broadcasts": BROADCASTS,
     "blocks": BTN_STATS.blocks, "comments": {}, "currentCostume": 0,
     "costumes": [costume("STATS", f_statbtn, 85, 25)], "sounds": [], "volume": 100,
-    "layerOrder": 5, "visible": False, "x": 0, "y": -55, "size": 100,
+    "layerOrder": 6, "visible": False, "x": 0, "y": -55, "size": 100,
     "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
 }
 
@@ -879,7 +986,7 @@ btn_opt = {
     "variables": {}, "lists": {}, "broadcasts": BROADCASTS,
     "blocks": BTN_OPT.blocks, "comments": {}, "currentCostume": 0,
     "costumes": [costume("OPTIONS", f_opt, 85, 25)], "sounds": [], "volume": 100,
-    "layerOrder": 6, "visible": False, "x": 0, "y": -125, "size": 100,
+    "layerOrder": 7, "visible": False, "x": 0, "y": -125, "size": 100,
     "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
 }
 
@@ -888,7 +995,7 @@ btn_back = {
     "variables": {}, "lists": {}, "broadcasts": BROADCASTS,
     "blocks": BTN_BACK.blocks, "comments": {}, "currentCostume": 0,
     "costumes": [costume("MENU", f_back, 55, 19)], "sounds": [], "volume": 100,
-    "layerOrder": 7, "visible": False, "x": -180, "y": 155, "size": 100,
+    "layerOrder": 8, "visible": False, "x": -180, "y": 155, "size": 100,
     "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
 }
 
@@ -897,13 +1004,13 @@ annonce = {
     "variables": {}, "lists": {}, "broadcasts": BROADCASTS,
     "blocks": ANNONCE.blocks, "comments": {}, "currentCostume": 0,
     "costumes": [costume("Banniere", f_band, 150, 35)], "sounds": [], "volume": 100,
-    "layerOrder": 8, "visible": False, "x": 0, "y": 60, "size": 100,
+    "layerOrder": 9, "visible": False, "x": 0, "y": 60, "size": 100,
     "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
 }
 
 project = {
-    "targets": [stage, nuage, obs, ia, btn_play, btn_stats, btn_opt, btn_back,
-                annonce],
+    "targets": [stage, nuage, plat, obs, ia, btn_play, btn_stats, btn_opt,
+                btn_back, annonce],
     "monitors": monitors,
     "extensions": [],
     "meta": {"semver": "3.0.0", "vm": "2.3.4", "agent": "Vibe Code"},

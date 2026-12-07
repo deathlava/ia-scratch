@@ -4,9 +4,10 @@ Un projet **Scratch** (fait maison, sans extension) où une population d'**IA** 
 cons au départ apprend toute seule, par **générations successives**, à sauter par-dessus
 des obstacles — comme dans les vidéos de [Code BH](https://www.youtube.com/@codebh).
 
-Le jeu génère aussi **ses propres niveaux** : plus les IA progressent, plus le niveau
-monte et plus les obstacles deviennent difficiles (vagues doubles, cactus géants, vitesse
-accélérée).
+C'est un **platformeur infini** : des îles flottantes et des obstacles sont **générés
+tout seuls**, sans fin, à des hauteurs et positions aléatoires. Plus les IA progressent,
+plus le niveau monte et plus c'est difficile (vagues doubles, cactus géants, vitesse
+accélérée). Les IA peuvent **sauter sur les plateformes** et se déplacer avec elles.
 
 ## ▶️ Comment ouvrir le jeu
 
@@ -25,8 +26,9 @@ mode turbo, les générations défilent beaucoup plus vite.
 ## 🖼️ Les 3 écrans
 
 - **Menu principal** (ciel étoilé, lune et montagnes) : boutons **▶ JOUER**, **⚙ OPTIONS** et **📊 STATS**
-- **Jeu** : ciel ensoleillé, montagnes, **nuages qui défilent**, HUD en haut à gauche
-  (niveau, génération, record, vivants, vitesse) et **◀ MENU** pour interrompre
+- **Jeu** : ciel ensoleillé, montagnes, **nuages qui défilent**, **îles flottantes
+  générées automatiquement**, HUD en haut à gauche (niveau, génération, record, vivants,
+  vitesse) et **◀ MENU** pour interrompre
 - **📊 Statistiques** : panneau sombre avec grille, tous les compteurs affichés
 
 ## ⚙️ Les contraintes (bouton ⚙ OPTIONS)
@@ -50,8 +52,11 @@ bannière **⭐ NIVEAU SUPÉRIEUR !**, et :
 - au **niveau 2+** : vagues **doubles** (2 obstacles rapprochés)
 - au **niveau 3+** : **cactus géants** (obstacles 30 % plus gros à sauter)
 
-Les niveaux sont **auto-générés** : le jeu combine vitesse, espacement et types
-d'obstacles au hasard, donc aucune partie ne se ressemble.
+Le décor est **généré tout seul, à l'infini** : une nouvelle île flottante apparaît
+toutes les 1 à 2 secondes à une hauteur aléatoire, les vagues d'obstacles n'arrêtent
+jamais, et la vitesse grimpe génération après génération. La partie ne se termine
+jamais d'elle-même — seule la fin de génération (30 s max) relance un nouveau départ.
+Aucune partie ne se ressemble.
 
 ## 📊 Les stats
 
@@ -86,6 +91,8 @@ et toute la population saute en rythme — les bots cons sont devenus des champi
 - `IA` : la physique (gravité `-1`, force du saut `14`) et la décision de saut
 - `Obstacle` : le spawner à **slots** (6 obstacles maximum à l'écran, patterns
   simple/double/géant selon le niveau)
+- `Plateforme` : le **générateur infini** d'îles flottantes (6 slots, hauteurs
+  aléatoires, positions publiées chaque image pour que les IA atterrissent dessus)
 - `Nuage` : parallaxe (les nuages défilent à la vitesse du jeu)
 - `Annonce` : la bannière ⭐ NIVEAU SUPÉRIEUR !
 
