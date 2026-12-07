@@ -63,9 +63,10 @@ niveau augmente avec une bannière **⭐ NIVEAU SUPÉRIEUR !**, et :
 - les niveaux restent toujours **franchissables** : espacement minimum garanti entre
   obstacles (jamais de mur impossible à sauter)
 
-Chaque niveau est **tiré au hasard une seule fois** au début de la génération : type
-d'obstacle, position fixe de chaque événement (répartis sur l'écran), taille des cactus,
-hauteur des îles. **Rien ne bouge** : les obstacles restent à leur place toute la
+Chaque niveau est **tiré au hasard une seule fois au début de la génération, AVANT que
+les bots n'apparaissent** (le niveau est entièrement construit, puis seulement les IA
+sont créées) : type d'obstacle, position fixe de chaque événement (répartis sur l'écran),
+taille des cactus, hauteur des îles. **Rien ne bouge** : les obstacles restent à leur place toute la
 génération (sélection équitable — tout le monde court le même monde fixe). Le niveau se
 termine quand **tous les bots sont morts** ou que **le dernier a franchi la ligne
 d'arrivée** — puis un nouveau niveau est généré, avec de plus en plus d'événements
