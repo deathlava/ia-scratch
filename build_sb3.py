@@ -10,11 +10,15 @@ def lid(name): return "l_" + name
 BCAST = {"tue": "bc_tue", "demarrer": "bc_demarrer",
          "lancerJeu": "bc_lancerjeu", "voirStats": "bc_voirstats",
          "retourMenu": "bc_retourmenu", "options": "bc_options",
-         "niveauUp": "bc_niveauup", "nouveauNiveau": "bc_nouveauniveau"}
+         "niveauUp": "bc_niveauup", "nouveauNiveau": "bc_nouveauniveau",
+         "bravo": "bc_bravo", "oups": "bc_oups", "arrivee": "bc_arrivee",
+         "majGraph": "bc_majgraph", "effacePoints": "bc_effacepoints"}
 BC_NAME = {"tue": "tue", "demarrer": "d\u00e9marrer",
            "lancerJeu": "lancerJeu", "voirStats": "voirStats",
            "retourMenu": "retourMenu", "options": "options",
-           "niveauUp": "niveauSup\u00e9rieur", "nouveauNiveau": "nouveau niveau"}
+           "niveauUp": "niveauSup\u00e9rieur", "nouveauNiveau": "nouveau niveau",
+           "bravo": "bravo +1", "oups": "oups", "arrivee": "arriv\u00e9e +20",
+           "majGraph": "maj graphique", "effacePoints": "efface points"}
 
 # ---------------------------------------------------------------- compiler
 _idc = [0]
@@ -195,6 +199,11 @@ def comp_stmt(t, node, prev_id):
         menu = add_block(t, "looks_backdrops", parent=bid, shadow=True,
                          fields={"BACKDROP": [node[1], None]})
         t.blocks[bid]["inputs"]["BACKDROP"] = [1, menu]
+    elif tag == "costume":
+        bid = add_block(t, "looks_switchcostumeto")
+        menu = add_block(t, "looks_costume", parent=bid, shadow=True,
+                         fields={"COSTUME": [node[1], None]})
+        t.blocks[bid]["inputs"]["COSTUME"] = [1, menu]
     elif tag == "cloneof":
         bid = add_block(t, "control_create_clone_of")
         menu = add_block(t, "control_create_clone_of_menu", parent=bid, shadow=True,
@@ -297,20 +306,23 @@ BTN_BACK = Target("BoutonRetour")
 NUAGE = Target("Nuage")
 ANNONCE = Target("Annonce")
 PLAT = Target("Plateforme")
+POP = Target("Pop")
+POINT = Target("Point")
 
 for n in ["g\u00e9n\u00e9ration", "record", "vitesse", "vivants", "indexClones",
           "geneTmp", "i", "bestI", "bestFit",
           "population", "mutation", "intervalle", "slotIdx", "d\u00e9marr\u00e9",
           "niveau", "tailleObstacle", "niveauFini", "jLoc2", "xSpawn",
+          "ecranStats", "graphI", "graphX", "graphY",
           "g\u00e8ne du meilleur", "g\u00e8ne recul"]:
     STAGE.addvar(n)
 for n in ["genes", "genesB", "fitness", "slotX", "slotVivant", "platX", "platY",
-          "lvlType", "lvlD", "lvlHaut", "lvlTaille"]:
+          "lvlType", "lvlD", "lvlHaut", "lvlTaille", "histo"]:
     STAGE.addlist(n)
 for n in ["platIdx", "hauteurPlat"]:
     STAGE.addvar(n)
 for n in ["vy", "monGene", "monGene2", "monIndex", "mesPoints", "auSol", "maTaille",
-          "surPlat", "ptsTmp", "obDist", "recul"]:
+          "surPlat", "ptsTmp", "obDist", "recul", "precPts"]:
     IA.addvar(n)
 for n in ["monSlot", "monY"]:
     PLAT.addvar(n)
@@ -319,6 +331,8 @@ for n in ["estClone", "nuageV"]:
 for n in ["monSlot", "iLoc", "jLoc", "maGen", "typeTmp",
           "tailleTmp", "nbEv"]:
     OBS.addvar(n)
+for n in ["estClone"]:
+    POINT.addvar(n)
 
 G = "g\u00e9n\u00e9ration"
 GENE = "g\u00e8ne du meilleur"
@@ -352,6 +366,8 @@ flaghat(STAGE, 60, 20,
     ("set", GENEB, 15),
     ("set", "d\u00e9marr\u00e9", 0),
     ("set", "tailleObstacle", 100),
+    ("set", "ecranStats", 0),
+    ("deleteall", "histo"),
     *hide_mons(MON_GAME + MON_STATS))
 
 # ---- Stage : bouton JOUER -> demarrage immediat avec les reglages actuels
@@ -366,7 +382,9 @@ bcasthat(STAGE, "lancerJeu", 60, 320,
     ("set", GENEB, 15),
     ("set", "d\u00e9marr\u00e9", 1),
     ("backdrop", "Jeu"),
+    ("set", "ecranStats", 0),
     *show_mons(MON_GAME),
+    ("broadcast", "effacePoints"),
     ("broadcast", "demarrer"))
 
 # ---- Stage : bouton OPTIONS -> reglages (contraintes de la simulation)
@@ -384,12 +402,14 @@ bcasthat(STAGE, "options", 60, 450,
     ("if", ("not", ("cmp", "=", ("answer",), "")),
         ("set", "intervalle", ("answer",)),) + clamp("intervalle", 1, 3))
 
-# ---- Stage : bouton STATS -> ecran de statistiques
+# ---- Stage : bouton STATS -> ecran de statistiques avec graphique
 bcasthat(STAGE, "voirStats", 60, 700,
     ("backdrop", "Stats"),
     ("hidevar", "vivants"),
     ("hidevar", "niveau"),
-    *show_mons(MON_STATS))
+    *show_mons(MON_STATS),
+    ("set", "ecranStats", 1),
+    ("broadcast", "majGraph"))
 
 # ---- Stage : bouton MENU -> retour au menu principal (stoppe la partie en cours)
 bcasthat(STAGE, "retourMenu", 60, 830,
@@ -397,6 +417,8 @@ bcasthat(STAGE, "retourMenu", 60, 830,
     ("broadcast", "tue"),
     ("set", "d\u00e9marr\u00e9", 0),
     ("backdrop", "Menu"),
+    ("set", "ecranStats", 0),
+    ("broadcast", "effacePoints"),
     *hide_mons(MON_GAME + MON_STATS))
 
 # ---- Stage : boucle des generations (apres le menu)
@@ -445,6 +467,11 @@ bcasthat(STAGE, "demarrer", 60, 620,
             ("change", "i", 1)),
         ("if", ("cmp", ">", V("bestFit"), V("record")),
             ("set", "record", V("bestFit"))),
+        ("addlist", "histo", V("bestFit")),
+        ("if", ("cmp", ">", ("length", "histo"), 30),
+            ("delete", "histo", 1)),
+        ("if", ("cmp", "=", V("ecranStats"), 1),
+            ("broadcast", "majGraph")),
         ("set", GENE, ("item", "genes", V("bestI"))),
         ("set", GENEB, ("item", "genesB", V("bestI"))),
         ("change", G, 1),
@@ -527,6 +554,7 @@ clonehat(IA, 60, 20,
     ("set", "mesPoints", 0),
     ("set", "auSol", 1),
     ("set", "recul", 0),
+    ("set", "precPts", 0),
     ("forever",
         ("if", ("cmp", "=", V("auSol"), 0),
             ("changey", V("vy")),
@@ -557,15 +585,23 @@ clonehat(IA, 60, 20,
         compte_slot(1), compte_slot(2), compte_slot(3),
         compte_slot(4), compte_slot(5), compte_slot(6),
         ("set", "mesPoints", V("ptsTmp")),
+        ("if", ("cmp", ">", V("mesPoints"), V("precPts")),
+            ("broadcast", "bravo")),
+        ("set", "precPts", V("mesPoints")),
         ("if", ("cmp", ">", ("xpos",), 225),
             ("replace", "fitness", V("monIndex"), ("op", "+", V("mesPoints"), 20)),
             ("change", "vivants", -1),
             ("hide",),
+            ("broadcast", "arrivee"),
             ("deleteclone",)),
         ("if", ("touching", "Obstacle"),
-            ("replace", "fitness", V("monIndex"), V("mesPoints")),
+            ("replace", "fitness", V("monIndex"), 0),
+            ("if", ("cmp", ">", V("mesPoints"), 1),
+                ("replace", "fitness", V("monIndex"),
+                    ("op", "-", V("mesPoints"), 1))),
             ("change", "vivants", -1),
             ("hide",),
+            ("broadcast", "oups"),
             ("deleteclone",))))
 
 # ---- IA : fin forcee (timeout de generation)
@@ -627,6 +663,68 @@ bcasthat(ANNONCE, "niveauUp", 60, 120,
     ("show",),
     ("wait", 2),
     ("hide",))
+
+# ---- Pop : RECOMPENSES visuelles des IA
+# +1 ⭐ quand une IA depasse un obstacle, croix rouge quand elle meurt,
+# drapeau +20 quand une IA franchit la ligne d'arrivee
+flaghat(POP, 60, 20, ("hide",))
+backdrophat(POP, "Menu", 60, 100, ("hide",))
+backdrophat(POP, "Stats", 60, 180, ("hide",))
+bcasthat(POP, "bravo", 60, 260,
+    ("costume", "plus"),
+    ("goto", ("rand", -80, 80), ("rand", 30, 70)),
+    ("front",),
+    ("show",),
+    ("wait", 0.4),
+    ("hide",))
+bcasthat(POP, "oups", 60, 480,
+    ("costume", "croix"),
+    ("goto", ("rand", -80, 80), ("rand", -10, 30)),
+    ("front",),
+    ("show",),
+    ("wait", 0.4),
+    ("hide",))
+bcasthat(POP, "arrivee", 60, 700,
+    ("costume", "arrivee"),
+    ("goto", 0, 40),
+    ("front",),
+    ("show",),
+    ("wait", 1),
+    ("hide",))
+
+# ---- Point : GRAPHIQUE de la recompense (ecran Stats)
+# un clone = un point de la courbe : x = generation, y = recompense du meilleur.
+# la liste histo garde les 30 dernieres generations
+def graph_axes():
+    return ("if", ("cmp", "=", V("estClone"), 0),
+        ("set", "graphI", 0),
+        ("repeatuntil", ("cmp", ">", V("graphI"), ("length", "histo")),
+            ("change", "graphI", 1),
+            ("if", ("not", ("cmp", ">", V("graphI"), ("length", "histo"))),
+                ("set", "graphX", ("op", "+", -218, ("op", "*", 13, V("graphI")))),
+                ("set", "graphY", ("op", "+", -120,
+                    ("op", "*", 5, ("item", "histo", V("graphI"))))),
+                ("if", ("cmp", ">", V("graphY"), 80),
+                    ("set", "graphY", 80)),
+                ("if", ("cmp", "<", V("graphY"), -120),
+                    ("set", "graphY", -120)),
+                ("cloneof", "_myself_"))))
+
+flaghat(POINT, 60, 20, ("hide",), ("set", "estClone", 0))
+backdrophat(POINT, "Menu", 60, 100, ("hide",))
+bcasthat(POINT, "majGraph", 60, 180,
+    graph_axes())
+clonehat(POINT, 60, 420,
+    ("set", "estClone", 1),
+    ("if", ("cmp", "=", V("ecranStats"), 1),
+        ("goto", V("graphX"), V("graphY")),
+        ("show",)))
+bcasthat(POINT, "effacePoints", 60, 620,
+    ("if", ("cmp", "=", V("estClone"), 1),
+        ("deleteclone",)))
+bcasthat(POINT, "tue", 60, 720,
+    ("if", ("cmp", "=", V("estClone"), 1),
+        ("deleteclone",)))
 
 # ---- Obstacle : slots (6 places max)
 def libere_slot():
@@ -860,16 +958,21 @@ STATS_BG = svg(480, 360,
     '<defs><linearGradient id="g4" x1="0" y1="0" x2="0" y2="1">'
     '<stop offset="0" stop-color="#182035"/><stop offset="1" stop-color="#232f52"/></linearGradient></defs>'
     '<rect width="480" height="360" fill="url(#g4)"/>'
-    '<line x1="0" y1="80" x2="480" y2="80" stroke="#33406b" stroke-width="1"/>'
-    '<line x1="0" y1="120" x2="480" y2="120" stroke="#2a3557" stroke-width="1"/>'
-    '<line x1="0" y1="160" x2="480" y2="160" stroke="#2a3557" stroke-width="1"/>'
-    '<line x1="0" y1="200" x2="480" y2="200" stroke="#2a3557" stroke-width="1"/>'
-    '<line x1="0" y1="240" x2="480" y2="240" stroke="#2a3557" stroke-width="1"/>'
-    '<text x="240" y="48" font-family="sans-serif" font-size="26" font-weight="bold" '
-    'fill="#ffffff" text-anchor="middle">\U0001F4CA STATISTIQUES DE L&apos;\u00c9VOLUTION</text>'
-    '<text x="240" y="300" font-family="sans-serif" font-size="13" fill="#8f9bd0" '
-    'text-anchor="middle">2 g\u00e8nes appris : distance de saut + recul de prise d&apos;\u00e9lan</text>'
-    '<text x="240" y="335" font-family="sans-serif" font-size="14" font-weight="bold" fill="#ffe08a" '
+    '<line x1="30" y1="105" x2="420" y2="105" stroke="#2a3557" stroke-width="1"/>'
+    '<line x1="30" y1="145" x2="420" y2="145" stroke="#2a3557" stroke-width="1"/>'
+    '<line x1="30" y1="185" x2="420" y2="185" stroke="#2a3557" stroke-width="1"/>'
+    '<line x1="30" y1="225" x2="420" y2="225" stroke="#2a3557" stroke-width="1"/>'
+    '<line x1="30" y1="265" x2="420" y2="265" stroke="#2a3557" stroke-width="1"/>'
+    '<line x1="22" y1="100" x2="22" y2="310" stroke="#55659a" stroke-width="2"/>'
+    '<line x1="22" y1="310" x2="425" y2="310" stroke="#55659a" stroke-width="2"/>'
+    '<text x="240" y="30" font-family="sans-serif" font-size="24" font-weight="bold" '
+    'fill="#ffffff" text-anchor="middle">\U0001F4CA COURBE DE R\u00c9COMPENSE</text>'
+    '<text x="240" y="54" font-family="sans-serif" font-size="12" fill="#8f9bd0" '
+    'text-anchor="middle">r\u00e9compense de la meilleure IA \u00e0 chaque g\u00e9n\u00e9ration (+1 obstacle, +20 arriv\u00e9e, -1 si mort)</text>'
+    '<text x="30" y="98" font-family="sans-serif" font-size="11" fill="#8f9bd0">r\u00e9compense</text>'
+    '<text x="425" y="325" font-family="sans-serif" font-size="11" fill="#8f9bd0" '
+    'text-anchor="end">g\u00e9n\u00e9rations \u2192</text>'
+    '<text x="240" y="350" font-family="sans-serif" font-size="14" font-weight="bold" fill="#ffe08a" '
     'text-anchor="middle">\u25c0 Clique sur MENU pour revenir</text>')
 
 PLAY_SVG = svg(170, 50,
@@ -917,6 +1020,25 @@ BAND_SVG = svg(300, 70,
     '<text x="153" y="46" font-family="sans-serif" font-size="26" font-weight="bold" '
     'fill="#7a4d00" text-anchor="middle">\u2b50 NIVEAU SUP\u00c9RIEUR !</text>')
 
+POP_PLUS_SVG = svg(46, 46,
+    '<text x="23" y="30" font-family="sans-serif" font-size="30" font-weight="bold" '
+    'fill="#7a4d00" stroke="#ffffff" stroke-width="1" text-anchor="middle">+1</text>'
+    '<text x="37" y="15" font-family="sans-serif" font-size="15" text-anchor="middle">\u2b50</text>')
+
+POP_CROIX_SVG = svg(36, 36,
+    '<circle cx="18" cy="18" r="15" fill="#000000" opacity="0.25"/>'
+    '<line x1="10" y1="10" x2="26" y2="26" stroke="#e23b3b" stroke-width="6" stroke-linecap="round"/>'
+    '<line x1="26" y1="10" x2="10" y2="26" stroke="#e23b3b" stroke-width="6" stroke-linecap="round"/>')
+
+POP_ARR_SVG = svg(180, 46,
+    '<rect x="3" y="5" width="174" height="38" rx="12" fill="#000000" opacity="0.35"/>'
+    '<rect x="1" y="1" width="174" height="38" rx="12" fill="#37c24f" stroke="#1f7d31" stroke-width="3"/>'
+    '<text x="88" y="28" font-family="sans-serif" font-size="19" font-weight="bold" '
+    'fill="#ffffff" text-anchor="middle">\U0001f3c1 ARRIV\u00c9E +20 !</text>')
+
+POINT_SVG = svg(10, 10,
+    '<circle cx="5" cy="5" r="3.6" fill="#ffb03a" stroke="#a85e00" stroke-width="1.6"/>')
+
 def asset(svg):
     data = svg.encode("utf-8")
     md5 = hashlib.md5(data).hexdigest()
@@ -934,11 +1056,16 @@ md_opt, f_opt, d_opt = asset(OPT_SVG)
 md_cloud, f_cloud, d_cloud = asset(CLOUD_SVG)
 md_band, f_band, d_band = asset(BAND_SVG)
 md_plat, f_plat, d_plat = asset(PLAT_SVG)
+md_pp, f_pp, d_pp = asset(POP_PLUS_SVG)
+md_pc, f_pc, d_pc = asset(POP_CROIX_SVG)
+md_pa, f_pa, d_pa = asset(POP_ARR_SVG)
+md_pt, f_pt, d_pt = asset(POINT_SVG)
 
 ALL_ASSETS = [(f_bg, d_bg), (f_jeu, d_jeu), (f_stats, d_stats), (f_ia, d_ia),
               (f_ob, d_ob), (f_play, d_play), (f_statbtn, d_statbtn),
               (f_back, d_back), (f_opt, d_opt), (f_cloud, d_cloud),
-              (f_band, d_band), (f_plat, d_plat)]
+              (f_band, d_band), (f_plat, d_plat), (f_pp, d_pp), (f_pc, d_pc),
+              (f_pa, d_pa), (f_pt, d_pt)]
 
 # ---------------------------------------------------------------- targets json
 def costume(name, md5ext, cx, cy):
@@ -1015,22 +1142,14 @@ for vname in ["niveau", G, "record", "vivants", "vitesse", GENE, GENEB,
                      "params": {"VARIABLE": vname}, "sprite": None, "value": 0,
                      "width": 0, "height": 0, "x": mx, "y": my, "visible": False,
                      "sliderMin": 0, "sliderMax": 100, "isDiscrete": True})
-STATS_COL1 = [G, "record", GENE, "vivants"]
-STATS_COL2 = ["vitesse", "population", "mutation", "intervalle"]
-y = 130
-for vname in STATS_COL1:
+STATS_POS = [(G, -238, 118), ("record", -130, 118), (GENE, -5, 118), (GENEB, 110, 118),
+             ("population", -238, 92), ("mutation", -130, 92),
+             ("vitesse", -5, 92), ("intervalle", 110, 92)]
+for vname, mx, my in STATS_POS:
     monitors.append({"id": vid(vname), "mode": "default", "opcode": "data_variable",
                      "params": {"VARIABLE": vname}, "sprite": None, "value": 0,
-                     "width": 0, "height": 0, "x": -238, "y": y, "visible": True,
+                     "width": 0, "height": 0, "x": mx, "y": my, "visible": True,
                      "sliderMin": 0, "sliderMax": 100, "isDiscrete": True})
-    y -= 28
-y = 130
-for vname in STATS_COL2:
-    monitors.append({"id": vid(vname), "mode": "default", "opcode": "data_variable",
-                     "params": {"VARIABLE": vname}, "sprite": None, "value": 0,
-                     "width": 0, "height": 0, "x": 130, "y": y, "visible": True,
-                     "sliderMin": 0, "sliderMax": 100, "isDiscrete": True})
-    y -= 28
 
 btn_play = {
     "isStage": False, "name": "BoutonJouer",
@@ -1077,9 +1196,29 @@ annonce = {
     "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
 }
 
+pop = {
+    "isStage": False, "name": "Pop",
+    "variables": {}, "lists": {}, "broadcasts": BROADCASTS,
+    "blocks": POP.blocks, "comments": {}, "currentCostume": 0,
+    "costumes": [costume("plus", f_pp, 23, 23),
+                 costume("croix", f_pc, 18, 18),
+                 costume("arrivee", f_pa, 90, 23)], "sounds": [], "volume": 100,
+    "layerOrder": 10, "visible": False, "x": 0, "y": 40, "size": 100,
+    "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
+}
+
+point = {
+    "isStage": False, "name": "Point",
+    "variables": vars_dict(POINT), "lists": {}, "broadcasts": BROADCASTS,
+    "blocks": POINT.blocks, "comments": {}, "currentCostume": 0,
+    "costumes": [costume("Point", f_pt, 5, 5)], "sounds": [], "volume": 100,
+    "layerOrder": 11, "visible": False, "x": 0, "y": 0, "size": 100,
+    "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
+}
+
 project = {
     "targets": [stage, nuage, plat, obs, ia, btn_play, btn_stats, btn_opt,
-                btn_back, annonce],
+                btn_back, annonce, pop, point],
     "monitors": monitors,
     "extensions": [],
     "meta": {"semver": "3.0.0", "vm": "2.3.4", "agent": "Vibe Code"},

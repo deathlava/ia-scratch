@@ -1,8 +1,9 @@
 # 🤖 IA apprend à jouer — style Code BH
 
 Un projet **Scratch** (fait maison, sans extension) où une population d'**IA** très
-cons au départ apprend toute seule, par **générations successives**, à franchir un
-parcours d'obstacles — comme dans les vidéos de [Code BH](https://www.youtube.com/@codebh).
+cons au départ apprend toute seule, par **générations successives** et par
+**récompenses**, à franchir un parcours d'obstacles — comme dans les vidéos de
+[Code BH](https://www.youtube.com/@codebh).
 
 C'est un **platformeur à niveaux auto-générés** avec un **monde statique** : à chaque
 génération, le niveau est généré tout seul **une seule fois** (obstacles immobiles,
@@ -32,7 +33,8 @@ mode turbo, les générations défilent beaucoup plus vite.
 - **Jeu** : ciel ensoleillé, montagnes, **nuages qui défilent**, **îles flottantes
   générées automatiquement**, HUD en haut à gauche (niveau, génération, record, vivants,
   vitesse) et **◀ MENU** pour interrompre
-- **📊 Statistiques** : panneau sombre avec grille, tous les compteurs affichés
+- **📊 Statistiques** : **graphique** (courbe de la récompense de la meilleure IA,
+  génération après génération, dessinée point par point) + tous les compteurs
 
 ## ⚙️ Les contraintes (bouton ⚙ OPTIONS)
 
@@ -63,17 +65,38 @@ termine quand **tous les bots sont morts** ou que **le dernier a franchi la lign
 d'arrivée** — puis un nouveau niveau est généré, avec de plus en plus d'événements
 (4 + niveau, plafond 8) et des bots plus rapides.
 
-## 📊 Les stats
+## 📊 Les stats (avec graphique !)
+
+L'écran 📊 affiche une **courbe dessinée automatiquement** : un point orange par
+génération, dont la hauteur = la **récompense** gagnée par la meilleure IA (les 30
+dernières générations). Quand la courbe monte, les bots progressent ; quand elle se
+stabilise en haut, ils ont « compris ». La courbe se met à jour toute seule, même quand
+l'écran Stats reste ouvert pendant l'évolution.
+
+Compteurs affichés :
 
 - **niveau** : difficulté actuelle (monte tout seul)
 - **génération** : numéro de la génération en cours
-- **record** : meilleur score jamais atteint (obstacles passés + 20 si arrivée)
+- **record** : meilleure récompense jamais atteinte
 - **vivants** : IA encore en vie dans la génération
 - **gène du meilleur** : la distance de saut de la meilleure IA — c'est LE chiffre à
   regarder : quand il se stabilise, l'IA a « compris »
 - **gène recul** : de combien la meilleure IA recule avant de sauter (prise d'élan)
 - **vitesse** : vitesse de course des bots
 - **population / mutation / intervalle** : tes réglages
+
+## 🎁 Le système de récompense
+
+Chaque IA gagne des **récompenses** pendant sa vie, et c'est ça qui guide l'évolution :
+
+| Événement | Récompense | Effet visuel |
+|---|---|---|
+| Elle dépasse un obstacle | **+1** | pop-up **+1 ⭐** doré |
+| Elle franchit la ligne d'arrivée | **+20** | bannière **🏁 ARRIVÉE +20 !** |
+| Elle meurt sur un obstacle | **−1** | croix **✗** rouge |
+
+À la fin de chaque génération, la récompense de la meilleure IA est ajoutée à la
+courbe du graphique, et ses 2 gènes servent de modèle à la génération suivante.
 
 ## 🧠 Comment ça marche (les bots deviennent forts)
 
@@ -85,10 +108,11 @@ Chaque IA possède **2 gènes** :
 
 - **Génération 1** : tous les gènes sont **aléatoires** → les bots sont très cons,
   la plupart foncent dans le premier obstacle. 😵
-- Une IA qui touche un obstacle marque ses points (obstacles passés) et est éliminée ;
-  une IA qui atteint la **ligne d'arrivée** à droite gagne **+20 points** en bonus. 🏁
-- Quand toutes sont mortes ou arrivées : le programme prend les **meilleurs gènes** et
-  crée une nouvelle population = `meilleurs gènes ± mutation` (**sélection naturelle + mutation**).
+- Chaque bot accumule sa **récompense** : +1 par obstacle dépassé, +20 à l'arrivée,
+  −1 s'il meurt. 🎁
+- Quand toutes sont mortes ou arrivées : le programme prend les gènes des bots avec la
+  **meilleure récompense** et crée une nouvelle population = `meilleurs gènes ± mutation`
+  (**sélection naturelle + mutation**).
 - La **vitesse augmente** à chaque génération et le **niveau monte** quand le record
   s'améliore → les bots doivent continuer à s'adapter.
 
@@ -102,6 +126,8 @@ population enchaîne sauts et prises d'élan — les bots cons sont devenus des 
   avancer / reculer / sauter (les bots bougent **droite et gauche** tout seuls)
 - `Obstacle` : le **générateur de niveau statique** (pose tout le niveau d'un coup à des
   positions fixes au début de chaque génération) + spawner à **slots** (6 obstacles maximum)
+- `Pop` : les récompenses visuelles (**+1 ⭐**, **✗**, **🏁 ARRIVÉE +20 !**)
+- `Point` : les points du **graphique** de récompense (1 clone = 1 génération)
 - `Plateforme` : les îles flottantes immobiles (6 slots, positions publiées pour que les
   IA atterrissent dessus)
 - `Nuage` : parallaxe (les nuages défilent à la vitesse du jeu)
