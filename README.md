@@ -4,10 +4,12 @@ Un projet **Scratch** (fait maison, sans extension) où une population d'**IA** 
 cons au départ apprend toute seule, par **générations successives**, à sauter par-dessus
 des obstacles — comme dans les vidéos de [Code BH](https://www.youtube.com/@codebh).
 
-C'est un **platformeur infini** : des îles flottantes et des obstacles sont **générés
-tout seuls**, sans fin, à des hauteurs et positions aléatoires. Plus les IA progressent,
-plus le niveau monte et plus c'est difficile (vagues doubles, cactus géants, vitesse
-accélérée). Les IA peuvent **sauter sur les plateformes** et se déplacer avec elles.
+C'est un **platformeur infini** : à chaque génération, un **parcours fixe** est généré
+tout seul (obstacles, vagues doubles, cactus géants, îles flottantes à des hauteurs
+aléatoires) — **tous les bots courent exactement le même niveau**. Le niveau change dès
+que **tous les bots sont morts ou ont atteint la fin du parcours**, et un nouveau
+parcours aléatoire est généré. Les IA peuvent **sauter sur les plateformes**, atterrir
+dessus et se déplacer avec elles (une IA qui sort de l'écran est éliminée).
 
 ## ▶️ Comment ouvrir le jeu
 
@@ -52,11 +54,12 @@ bannière **⭐ NIVEAU SUPÉRIEUR !**, et :
 - au **niveau 2+** : vagues **doubles** (2 obstacles rapprochés)
 - au **niveau 3+** : **cactus géants** (obstacles 30 % plus gros à sauter)
 
-Le décor est **généré tout seul, à l'infini** : une nouvelle île flottante apparaît
-toutes les 1 à 2 secondes à une hauteur aléatoire, les vagues d'obstacles n'arrêtent
-jamais, et la vitesse grimpe génération après génération. La partie ne se termine
-jamais d'elle-même — seule la fin de génération (30 s max) relance un nouveau départ.
-Aucune partie ne se ressemble.
+Chaque niveau est **tiré au hasard une seule fois** au début de la génération : type
+d'obstacle, distance entre chaque événement, taille des cactus, hauteur des îles. Le
+parcours défile ensuite **exactement pareil pour toute la population** (sélection
+équitable). Le niveau se termine quand **tous les bots sont morts** ou quand **le
+dernier a rejoint la fin du parcours** — les survivants gardent leurs points — puis un
+nouveau niveau est généré, avec de plus en plus d'événements (6 + niveau) et plus vite.
 
 ## 📊 Les stats
 
@@ -89,10 +92,11 @@ et toute la population saute en rythme — les bots cons sont devenus des champi
 
 - `Stage` : le menu, les réglages, la boucle des générations et la montée de niveau
 - `IA` : la physique (gravité `-1`, force du saut `14`) et la décision de saut
-- `Obstacle` : le spawner à **slots** (6 obstacles maximum à l'écran, patterns
-  simple/double/géant selon le niveau)
-- `Plateforme` : le **générateur infini** d'îles flottantes (6 slots, hauteurs
-  aléatoires, positions publiées chaque image pour que les IA atterrissent dessus)
+- `Obstacle` : le **générateur de parcours fixe** (tire le niveau au hasard au début de
+  chaque génération, puis le déroule événement par événement) + spawner à **slots**
+  (6 obstacles maximum à l'écran)
+- `Plateforme` : les îles flottantes (6 slots, positions publiées chaque image pour que
+  les IA atterrissent dessus)
 - `Nuage` : parallaxe (les nuages défilent à la vitesse du jeu)
 - `Annonce` : la bannière ⭐ NIVEAU SUPÉRIEUR !
 

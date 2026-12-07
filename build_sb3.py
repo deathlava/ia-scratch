@@ -10,11 +10,11 @@ def lid(name): return "l_" + name
 BCAST = {"tue": "bc_tue", "passe": "bc_passe", "demarrer": "bc_demarrer",
          "lancerJeu": "bc_lancerjeu", "voirStats": "bc_voirstats",
          "retourMenu": "bc_retourmenu", "options": "bc_options",
-         "niveauUp": "bc_niveauup"}
+         "niveauUp": "bc_niveauup", "nouveauNiveau": "bc_nouveauniveau"}
 BC_NAME = {"tue": "tue", "passe": "pass\u00e9", "demarrer": "d\u00e9marrer",
            "lancerJeu": "lancerJeu", "voirStats": "voirStats",
            "retourMenu": "retourMenu", "options": "options",
-           "niveauUp": "niveauSup\u00e9rieur"}
+           "niveauUp": "niveauSup\u00e9rieur", "nouveauNiveau": "nouveau niveau"}
 
 # ---------------------------------------------------------------- compiler
 _idc = [0]
@@ -298,20 +298,22 @@ PLAT = Target("Plateforme")
 for n in ["g\u00e9n\u00e9ration", "record", "vitesse", "vivants", "indexClones",
           "obstaclePresent", "obstacleX", "obXtmp", "obPtmp", "geneTmp", "i", "bestI", "bestFit",
           "population", "mutation", "intervalle", "slotIdx", "d\u00e9marr\u00e9",
-          "niveau", "pat", "tailleObstacle",
+          "niveau", "pat", "tailleObstacle", "niveauFini", "jLoc2",
           "g\u00e8ne du meilleur"]:
     STAGE.addvar(n)
-for n in ["genes", "fitness", "slotX", "slotVivant", "platX", "platY"]:
+for n in ["genes", "fitness", "slotX", "slotVivant", "platX", "platY",
+          "lvlType", "lvlD", "lvlHaut", "lvlTaille"]:
     STAGE.addlist(n)
 for n in ["platIdx", "hauteurPlat"]:
     STAGE.addvar(n)
 for n in ["vy", "monGene", "monIndex", "mesPoints", "auSol", "maTaille", "surPlat"]:
     IA.addvar(n)
-for n in ["monSlot", "monY", "jLoc2"]:
+for n in ["monSlot", "monY"]:
     PLAT.addvar(n)
 for n in ["estClone", "nuageV"]:
     NUAGE.addvar(n)
-for n in ["compt\u00e9", "monSlot", "iLoc", "jLoc"]:
+for n in ["compt\u00e9", "monSlot", "iLoc", "jLoc", "maGen", "dTmp", "typeTmp",
+          "tailleTmp", "dPrec", "nbEv"]:
     OBS.addvar(n)
 
 G = "g\u00e9n\u00e9ration"
@@ -409,10 +411,14 @@ bcasthat(STAGE, "demarrer", 60, 620,
             ("addlist", "fitness", 0),
             ("cloneof", "IA")),
         ("set", "vivants", V("population")),
+        ("set", "niveauFini", 0),
+        ("broadcast", "nouveauNiveau"),
         ("resettimer",),
         ("waituntil", ("or",
             ("cmp", "=", V("vivants"), 0),
-            ("cmp", ">", ("timer",), 30))),
+            ("or",
+                ("cmp", "=", V("niveauFini"), 1),
+                ("cmp", ">", ("timer",), 30)))),
         ("broadcast", "tue"),
         ("waituntil", ("cmp", "=", V("vivants"), 0)),
         ("set", "i", 1),
@@ -492,6 +498,11 @@ clonehat(IA, 60, 20,
             sur_slot(4), sur_slot(5), sur_slot(6),
             ("if", ("cmp", "=", V("surPlat"), 0),
                 ("set", "auSol", 0))),
+        ("if", ("cmp", "<", ("xpos",), -240),
+            ("replace", "fitness", V("monIndex"), V("mesPoints")),
+            ("change", "vivants", -1),
+            ("hide",),
+            ("deleteclone",)),
         ("if", ("cmp", "=", V("auSol"), 1),
             ("if", ("and",
                 ("cmp", "=", V("obstaclePresent"), 1),
@@ -569,7 +580,7 @@ bcasthat(ANNONCE, "niveauUp", 60, 120,
     ("wait", 2),
     ("hide",))
 
-# ---- Obstacle : slots (6 places max) + spawner (vagues continues)
+# ---- Obstacle : slots (6 places max)
 def libere_slot():
     return (
         ("replace", "slotVivant", V("monSlot"), 0),
@@ -581,45 +592,102 @@ flaghat(OBS, 60, 20,
     ("deleteall", "slotVivant"),
     ("repeat", 6,
         ("addlist", "slotX", 9999),
-        ("addlist", "slotVivant", 0)),
-    ("waituntil", ("cmp", "=", V("d\u00e9marr\u00e9"), 1)),
-    ("forever",
-        ("waituntil", ("cmp", "=", V("d\u00e9marr\u00e9"), 1)),
-        # niveau 1 : obstacles simples ; niveaux suivants : doubles et cactus geants
+        ("addlist", "slotVivant", 0)))
+
+def cherche_slot():
+    return (
         ("set", "jLoc", 1),
         ("set", "slotIdx", 0),
         ("repeatuntil", ("or",
             ("cmp", ">", V("slotIdx"), 0),
             ("cmp", ">", V("jLoc"), 6)),
-            ("ifelse", ("cmp", "=", ("item", "slotVivant", V("jLoc")), 0),
+            ("ifelse", ("and",
+                ("cmp", "<", V("jLoc"), 7),
+                ("cmp", "=", ("item", "slotVivant", V("jLoc")), 0)),
                 [("set", "slotIdx", V("jLoc"))],
-                [("change", "jLoc", 1)])),
-        ("if", ("cmp", ">", V("slotIdx"), 0),
-            ("replace", "slotVivant", V("slotIdx"), 1),
-            ("set", "tailleObstacle", 100),
-            ("set", "pat", ("rand", 1, 3)),
-            ("if", ("cmp", "=", V("niveau"), 1),
-                ("set", "pat", 1)),
-            ("if", ("and", ("cmp", "=", V("pat"), 3), ("cmp", "<", V("niveau"), 3)),
-                ("set", "pat", 1)),
-            ("if", ("cmp", "=", V("pat"), 3),
-                ("set", "tailleObstacle", 130)),
-            ("cloneof", "_myself_"),
-            ("if", ("cmp", "=", V("pat"), 2),
-                ("wait", 0.25),
-                ("set", "jLoc", 1),
-                ("set", "slotIdx", 0),
-                ("repeatuntil", ("or",
-                    ("cmp", ">", V("slotIdx"), 0),
-                    ("cmp", ">", V("jLoc"), 6)),
-                    ("ifelse", ("cmp", "=", ("item", "slotVivant", V("jLoc")), 0),
-                        [("set", "slotIdx", V("jLoc"))],
-                        [("change", "jLoc", 1)])),
+                [("change", "jLoc", 1)])))
+
+def cherche_plat():
+    return (
+        ("set", "jLoc2", 1),
+        ("set", "platIdx", 0),
+        ("repeatuntil", ("or",
+            ("cmp", ">", V("platIdx"), 0),
+            ("cmp", ">", V("jLoc2"), 6)),
+            ("ifelse", ("and",
+                ("cmp", "<", V("jLoc2"), 7),
+                ("cmp", "=", ("item", "platX", V("jLoc2")), 9999)),
+                [("set", "platIdx", V("jLoc2"))],
+                [("change", "jLoc2", 1)])))
+
+# ---- Obstacle : PARCOURS FIXE de la generation (niveau auto-genere)
+# a chaque generation, un parcours est tire au hasard UNE FOIS (type, distance,
+# taille, hauteur de plateforme), puis deroule tel quel : tous les bots courent
+# le meme niveau, et un nouveau niveau est genere quand tous sont morts ou que
+# le dernier a rejoint la fin
+bcasthat(OBS, "nouveauNiveau", 60, 20,
+    ("set", "maGen", V(G)),
+    ("deleteall", "lvlType"),
+    ("deleteall", "lvlD"),
+    ("deleteall", "lvlHaut"),
+    ("deleteall", "lvlTaille"),
+    ("set", "dTmp", 0),
+    ("set", "nbEv", 6),
+    ("change", "nbEv", V("niveau")),
+    ("if", ("cmp", ">", V("nbEv"), 14),
+        ("set", "nbEv", 14)),
+    ("repeat", V("nbEv"),
+        ("change", "dTmp", ("op", "*", V("intervalle"), ("rand", 100, 180))),
+        ("set", "typeTmp", ("rand", 1, 4)),
+        ("if", ("and", ("cmp", "<", V("typeTmp"), 4), ("cmp", "=", V("niveau"), 1)),
+            ("set", "typeTmp", 1)),
+        ("if", ("and", ("cmp", "=", V("typeTmp"), 3), ("cmp", "<", V("niveau"), 3)),
+            ("set", "typeTmp", 1)),
+        ("addlist", "lvlType", V("typeTmp")),
+        ("addlist", "lvlD", V("dTmp")),
+        ("addlist", "lvlHaut", ("rand", -20, 10)),
+        ("set", "tailleTmp", 100),
+        ("if", ("cmp", "=", V("typeTmp"), 3),
+            ("set", "tailleTmp", 130)),
+        ("addlist", "lvlTaille", V("tailleTmp"))),
+    ("set", "dPrec", 0),
+    ("set", "iLoc", 0),
+    ("repeatuntil", ("or",
+        ("cmp", ">", V("iLoc"), V("nbEv")),
+        ("or",
+            ("cmp", "=", V("d\u00e9marr\u00e9"), 0),
+            ("cmp", "<", V(G), V("maGen")))),
+        ("change", "iLoc", 1),
+        ("if", ("not", ("cmp", ">", V("iLoc"), V("nbEv"))),
+            ("wait", ("op", "/",
+                ("op", "-", ("item", "lvlD", V("iLoc")), V("dPrec")),
+                ("op", "*", V("vitesse"), 60))),
+            ("set", "dPrec", ("item", "lvlD", V("iLoc"))),
+            ("if", ("cmp", "=", ("item", "lvlType", V("iLoc")), 4),
+                *cherche_plat(),
+                ("if", ("cmp", ">", V("platIdx"), 0),
+                    ("set", "hauteurPlat", ("item", "lvlHaut", V("iLoc"))),
+                    ("cloneof", "Plateforme"))),
+            ("if", ("cmp", "<", ("item", "lvlType", V("iLoc")), 4),
+                *cherche_slot(),
                 ("if", ("cmp", ">", V("slotIdx"), 0),
                     ("replace", "slotVivant", V("slotIdx"), 1),
-                    ("set", "tailleObstacle", 100),
-                    ("cloneof", "_myself_")))),
-        ("wait", V("intervalle"))))
+                    ("set", "tailleObstacle", ("item", "lvlTaille", V("iLoc"))),
+                    ("cloneof", "_myself_")),
+                ("if", ("cmp", "=", ("item", "lvlType", V("iLoc")), 2),
+                    ("wait", 0.25),
+                    *cherche_slot(),
+                    ("if", ("cmp", ">", V("slotIdx"), 0),
+                        ("replace", "slotVivant", V("slotIdx"), 1),
+                        ("set", "tailleObstacle", 100),
+                        ("cloneof", "_myself_")))))),
+    ("if", ("and",
+        ("cmp", "=", V("d\u00e9marr\u00e9"), 1),
+        ("cmp", "=", V(G), V("maGen"))),
+        ("wait", 6),
+        ("broadcast", "tue"),
+        ("wait", 1),
+        ("set", "niveauFini", 1)))
 
 # ---- Obstacle : obstacle le plus proche devant les IA (positions reelles, chaque image)
 # scan des 6 slots DEROULE (pas de boucle : chaque bloc d'une passe s'execute sans
@@ -666,31 +734,17 @@ clonehat(OBS, 60, 900,
 bcasthat(OBS, "tue", 460, 20,
     ("if", ("cmp", ">", V("monSlot"), 0),) + libere_slot() + (("deleteclone",),))
 
-# ---- Plateforme : generateur infini d'iles flottantes (6 slots max)
+# ---- Plateforme : iles flottantes (6 slots max)
 # chaque plateforme publie sa position reelle dans platX/platY a chaque image :
-# les IA y atterrissent dessus (platformeur infini auto-genere)
+# les IA y atterrissent dessus ; le parcours (sprite Obstacle) decide quand et
+# a quelle hauteur les creer
 flaghat(PLAT, 60, 20,
     ("hide",),
     ("deleteall", "platX"),
     ("deleteall", "platY"),
     ("repeat", 6,
         ("addlist", "platX", 9999),
-        ("addlist", "platY", 0)),
-    ("waituntil", ("cmp", "=", V("d\u00e9marr\u00e9"), 1)),
-    ("forever",
-        ("waituntil", ("cmp", "=", V("d\u00e9marr\u00e9"), 1)),
-        ("set", "jLoc2", 1),
-        ("set", "platIdx", 0),
-        ("repeatuntil", ("or",
-            ("cmp", ">", V("platIdx"), 0),
-            ("cmp", ">", V("jLoc2"), 6)),
-            ("ifelse", ("cmp", "=", ("item", "platX", V("jLoc2")), 9999),
-                [("set", "platIdx", V("jLoc2"))],
-                [("change", "jLoc2", 1)])),
-        ("if", ("cmp", ">", V("platIdx"), 0),
-            ("set", "hauteurPlat", ("rand", -20, 10)),
-            ("cloneof", "_myself_")),
-        ("wait", ("rand", 1, 2.2))))
+        ("addlist", "platY", 0)))
 
 backdrophat(PLAT, "Menu", 60, 100, ("hide",))
 backdrophat(PLAT, "Stats", 60, 180, ("hide",))
