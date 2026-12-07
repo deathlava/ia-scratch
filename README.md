@@ -9,8 +9,9 @@ C'est un **platformeur à niveaux auto-générés** avec un **monde statique** :
 génération, le niveau est généré tout seul **une seule fois** (obstacles immobiles —
 **cactus, rochers et buissons** —, îles flottantes à des hauteurs aléatoires) et **tous les bots courent
 exactement le même niveau**. Ce sont **les IA qui se déplacent elles-mêmes** : elles
-courent vers la droite, **reculent à gauche** pour prendre de l'élan et sautent par-dessus
-les obstacles (les îles flottantes sont décoratives). Le niveau change dès que
+courent vers la droite, **reculent à gauche** pour prendre de l'élan, sautent par-dessus
+les obstacles et peuvent **atterrir sur les îles flottantes** (mais retombent dès qu'ils
+en sortent — impossible de rester en l'air). Le niveau change dès que
 **tous les bots sont morts ou ont franchi la ligne d'arrivée** (à droite de l'écran).
 
 ## ▶️ Comment ouvrir le jeu
@@ -157,8 +158,9 @@ population enchaîne sauts et prises d'élan — les bots cons sont devenus des 
   3 looks : cactus / rocher / buisson)
 - `Pop` : les récompenses visuelles (**+1 ⭐**, **✗**, **🏁 ARRIVÉE !**, **🧬 SÉLECTION −50%**)
 - `Point` : les points du **graphique** de récompense (1 clone = 1 génération)
-- `Plateforme` : les îles flottantes immobiles (décor : les IA ne peuvent pas atterrir
-  dessus, c'est ce qui corrigeait le bug « les bots volent »)
+- `Plateforme` : les **îles flottantes** où les bots peuvent atterrir et se poser (6
+  slots, hauteur aléatoire) — un bot qui saute d'une île en enchaîne une autre, mais il
+  retombe toujours (plus de bug « les bots volent »)
 - `Nuage` : parallaxe (les nuages défilent à la vitesse du jeu)
 - `Annonce` : la bannière ⭐ NIVEAU SUPÉRIEUR !
 

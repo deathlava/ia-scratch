@@ -332,7 +332,7 @@ for n in ["genes", "genesB", "fitness", "slotX", "slotVivant", "platX", "platY",
 for n in ["platIdx", "hauteurPlat"]:
     STAGE.addvar(n)
 for n in ["vy", "monGene", "monGene2", "monIndex", "mesPoints", "auSol", "maTaille",
-          "ptsTmp", "obDist", "recul", "precPts"]:
+          "ptsTmp", "obDist", "recul", "precPts", "surPlat"]:
     IA.addvar(n)
 for n in ["monSlot", "monY"]:
     PLAT.addvar(n)
@@ -571,9 +571,30 @@ bcasthat(STAGE, "demarrer", 60, 620,
                 ("set", "vitesse", 12)),
             ("broadcast", "niveauUp"))))
 
-# ---- IA : les iles flottantes sont DECORATIVES
-# (un bot qui atterrissait sur une ile rebondissait sans fin au-dessus des
-# obstacles et ne mourait jamais : le bug "ils fly")
+# ---- IA : atterrissage sur les iles flottantes (EN DESCENDANT uniquement)
+# le bot se pose sur une ile s'il tombe dans sa fenetre, et retombe dans le
+# vide s'il en sort par les cotes : impossible de rester en l'air (anti-vol)
+def atterri_plat(n):
+    return ("if", ("and",
+        ("cmp", "=", V("auSol"), 0),
+        ("cmp", "<", ("item", "platX", n), 9000),
+        ("cmp", ">", ("xpos",), ("op", "-", ("item", "platX", n), 45)),
+        ("cmp", "<", ("xpos",), ("op", "+", ("item", "platX", n), 45)),
+        ("cmp", "<", ("ypos",), ("op", "+", ("item", "platY", n), 30)),
+        ("cmp", ">", ("ypos",), ("op", "+", ("item", "platY", n), 8))),
+        ("sety", ("op", "+", ("item", "platY", n), 22)),
+        ("set", "vy", 0),
+        ("set", "auSol", 1))
+
+
+def quitte_plat(n):
+    return ("if", ("and",
+        ("cmp", "<", ("item", "platX", n), 9000),
+        ("cmp", ">", ("xpos",), ("op", "-", ("item", "platX", n), 45)),
+        ("cmp", "<", ("xpos",), ("op", "+", ("item", "platX", n), 45)),
+        ("cmp", ">", ("ypos",), ("op", "-", ("item", "platY", n), 10)),
+        ("cmp", "<", ("ypos",), ("op", "+", ("item", "platY", n), 40))),
+        ("set", "surPlat", 1))
 
 # ---- IA : obstacle le plus proche DEVANT moi (scan deroule des 6 slots)
 def scan_devant(n):
@@ -627,6 +648,19 @@ clonehat(IA, 60, 20,
                 ("sety", -65),
                 ("set", "vy", 0),
                 ("set", "auSol", 1))),
+        ("if", ("and",
+            ("cmp", "=", V("auSol"), 0),
+            ("cmp", "<", V("vy"), 0)),
+            atterri_plat(1), atterri_plat(2), atterri_plat(3),
+            atterri_plat(4), atterri_plat(5), atterri_plat(6)),
+        ("set", "surPlat", 0),
+        quitte_plat(1), quitte_plat(2), quitte_plat(3),
+        quitte_plat(4), quitte_plat(5), quitte_plat(6),
+        ("if", ("and",
+            ("cmp", "=", V("auSol"), 1),
+            ("cmp", ">", ("ypos",), -63),
+            ("cmp", "=", V("surPlat"), 0)),
+            ("set", "auSol", 0)),
         ("if", ("cmp", "=", V("auSol"), 1),
             ("set", "obDist", 9999),
             scan_devant(1), scan_devant(2), scan_devant(3),
@@ -941,12 +975,12 @@ backdrophat(PLAT, "Stats", 60, 180, ("hide",))
 clonehat(PLAT, 60, 700,
     ("set", "monSlot", V("platIdx")),
     ("set", "monY", V("hauteurPlat")),
-    ("if", ("cmp", ">", V("monSlot"), 0),
-        ("goto", V("xSpawn"), V("monY")),
-        ("show",),
-        ("replace", "platX", V("monSlot"), V("xSpawn")),
-        ("replace", "platY", V("monSlot"), V("monY"))),
-    ("deleteclone",))
+    ("ifelse", ("cmp", ">", V("monSlot"), 0),
+        [("goto", V("xSpawn"), V("monY")),
+         ("show",),
+         ("replace", "platX", V("monSlot"), V("xSpawn")),
+         ("replace", "platY", V("monSlot"), V("monY"))],
+        [("deleteclone",)]))
 
 bcasthat(PLAT, "tue", 460, 100,
     ("if", ("cmp", ">", V("monSlot"), 0),
