@@ -98,7 +98,8 @@ d'arrivée** — puis un nouveau niveau est généré, avec de plus en plus d'é
 
 Les **6 types d'événements** : 🌵 pic d'obsidienne, 🪦 pierre tombale, 🥀 buisson mort,
 ☁️ île flottante, 🧱 **mur** (taille 240 — trop haut pour sauter, il faut passer par
-l'escalier d'îles) et 🔻 **piques**.
+l'escalier d'îles) et 🔻 **piques** — qui sont aussi **posés sur les îles**
+(40 % des îles en hébergent un : atterrir dessus devient risqué !).
 
 ## 📊 Les stats (avec graphique !)
 
@@ -150,16 +151,21 @@ ont de chances d'être copiés dans la génération suivante.
 
 ## 🧠 Comment ça marche (les bots deviennent forts)
 
-Chaque IA possède **2 gènes** :
+Chaque IA possède **3 gènes** lus par **3 canaux indépendants** — les canaux peuvent
+s'activer **en même temps** : un bot peut donc marcher **et** sauter **et** reculer
+(2 ou 3 actions à la fois) :
 
-- **gène saut** : la distance à laquelle elle décide de sauter devant l'obstacle le plus proche
-- **gène recul** : si l'obstacle est encore plus près, elle **recule à gauche** d'abord
-  (prise d'élan) avant de sauter
+- **gène saut** : la distance à laquelle le canal saut se déclenche devant l'obstacle le plus proche
+- **gène recul** : si l'obstacle est encore plus près, le canal recul la fait **reculer à gauche**
+  (prise d'élan) pendant quelques instants
+- **gène marche** : le canal marche — le **signe** donne la **direction** (négatif = il part
+  à gauche !) et la **valeur** la chance de marcher à chaque instant
 
-- **Génération 1** : les bots sont **presque incapables de bouger** et **ne savent pas
-  ce qu'ils doivent faire** — leurs gènes sont **totalement aléatoires** et l'apprentissage
-  n'est qu'à **15 %** : la plupart hésitent sur place, font des pas de travers, sautent
-  dans le vide ou foncent dans le premier obstacle. 😵
+- **Génération 1** : les bots ne savent **ni où aller, ni comment marcher, ni comment
+  sauter** — leurs gènes sont **totalement aléatoires** (la moitié partent à gauche ou
+  restent plantés là, beaucoup ne sautent jamais) et l'apprentissage n'est qu'à
+  **15 %** : la plupart hésitent sur place, font des pas de travers, sautent dans le
+  vide ou foncent dans le premier obstacle. 😵
 - L'**apprentissage** monte à chaque génération (+10 %) : à la génération 9, les bots ne
   font plus n'importe quoi et n'écoutent que leurs gènes (le compteur **apprentissage**
   s'affiche en jeu).
@@ -178,10 +184,10 @@ population enchaîne sauts et prises d'élan — les bots cons sont devenus des 
 
 - `Stage` : le menu, les réglages, la boucle des générations et la montée de niveau
 - `IA` : la physique (gravité, force du saut), l'**apprentissage** (les bots sont maladroits
-  au début), les 2 gènes et la décision avancer / reculer / sauter (les bots bougent
-  **droite et gauche** tout seuls)
+  au début), les 3 gènes (saut / recul / marche-direction) et les 3 canaux indépendants
+  (un bot peut faire 2 ou 3 actions à la fois)
 - `Obstacle` : le **générateur de niveau statique** (pose tout le niveau d'un coup à des
-  positions fixes au début de chaque génération) + spawner à **slots** (6 obstacles maximum,
+  positions fixes au début de chaque génération) + spawner à **slots** (14 places,
   6 types : pic d'obsidienne / pierre tombale / buisson mort / **mur** / **piques**, avec
   **animation de pousse**)
 - `Pop` : les récompenses visuelles (**+1 ⭐**, **✗**, **🏁 ARRIVÉE !**, **🧬 SÉLECTION −50%**)
