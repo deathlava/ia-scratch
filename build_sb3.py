@@ -428,17 +428,25 @@ bcasthat(IA, "tue", 460, 20,
 bcasthat(IA, "passe", 460, 200,
     ("change", "mesPoints", 1))
 
-# ---- Boutons : visibilite selon l'ecran + clic
+# ---- Boutons : visibilite (init au drapeau, puis selon l'ecran) + clic
+# les boutons n'apparaissent qu'apres le drapeau vert : ainsi les boucles du jeu
+# (obstacles, positions) sont toujours initialisees avant de pouvoir cliquer
 for BTN, action in ((BTN_PLAY, "lancerJeu"), (BTN_STATS, "voirStats")):
-    backdrophat(BTN, "Menu", 60, 20, ("show",))
-    backdrophat(BTN, "Jeu", 60, 120, ("hide",))
-    backdrophat(BTN, "Stats", 60, 220, ("hide",))
-    clickedhat(BTN, 60, 320, ("broadcast", action))
+    flaghat(BTN, 60, 20,
+        ("if", ("cmp", "=", V("d\u00e9marr\u00e9"), 0), ("show",)),
+        ("if", ("cmp", "=", V("d\u00e9marr\u00e9"), 1), ("hide",)))
+    backdrophat(BTN, "Menu", 60, 100, ("show",))
+    backdrophat(BTN, "Jeu", 60, 180, ("hide",))
+    backdrophat(BTN, "Stats", 60, 260, ("hide",))
+    clickedhat(BTN, 60, 340, ("broadcast", action))
 
-backdrophat(BTN_BACK, "Menu", 60, 20, ("hide",))
-backdrophat(BTN_BACK, "Jeu", 60, 120, ("show",))
-backdrophat(BTN_BACK, "Stats", 60, 220, ("show",))
-clickedhat(BTN_BACK, 60, 320, ("broadcast", "retourMenu"))
+flaghat(BTN_BACK, 60, 20,
+    ("if", ("cmp", "=", V("d\u00e9marr\u00e9"), 0), ("hide",)),
+    ("if", ("cmp", "=", V("d\u00e9marr\u00e9"), 1), ("show",)))
+backdrophat(BTN_BACK, "Menu", 60, 100, ("hide",))
+backdrophat(BTN_BACK, "Jeu", 60, 180, ("show",))
+backdrophat(BTN_BACK, "Stats", 60, 260, ("show",))
+clickedhat(BTN_BACK, 60, 340, ("broadcast", "retourMenu"))
 
 # ---- Obstacle : slots (6 places max) + spawner (vagues continues)
 def libere_slot():
@@ -533,8 +541,8 @@ MENU_BG = ('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" '
            'font-weight="bold" fill="#ff9a3d" text-anchor="middle">\u00c0 SAUTER</text>'
            '<text x="240" y="175" font-family="sans-serif" font-size="14" fill="#bcd2e8" '
            'text-anchor="middle">Des IA apprennent seules \u00e0 sauter, par g\u00e9n\u00e9rations</text>'
-           '<text x="240" y="200" font-family="sans-serif" font-size="14" fill="#bcd2e8" '
-           'text-anchor="middle">Choisis une option :</text>'
+           '<text x="240" y="200" font-family="sans-serif" font-size="15" '
+           'font-weight="bold" fill="#ffe08a" text-anchor="middle">\u25b6 Appuie sur le drapeau vert pour afficher les boutons</text>'
            '<text x="240" y="330" font-family="sans-serif" font-size="12" fill="#9fb8d0" '
            'text-anchor="middle">Astuce : Maj + drapeau vert = mode turbo</text>'
            '</svg>')
@@ -658,7 +666,7 @@ btn_play = {
     "variables": {}, "lists": {}, "broadcasts": BROADCASTS,
     "blocks": BTN_PLAY.blocks, "comments": {}, "currentCostume": 0,
     "costumes": [costume("JOUER", f_play, 85, 25)], "sounds": [], "volume": 100,
-    "layerOrder": 3, "visible": True, "x": 0, "y": 15, "size": 100,
+    "layerOrder": 3, "visible": False, "x": 0, "y": 15, "size": 100,
     "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
 }
 
@@ -667,7 +675,7 @@ btn_stats = {
     "variables": {}, "lists": {}, "broadcasts": BROADCASTS,
     "blocks": BTN_STATS.blocks, "comments": {}, "currentCostume": 0,
     "costumes": [costume("STATS", f_statbtn, 85, 25)], "sounds": [], "volume": 100,
-    "layerOrder": 4, "visible": True, "x": 0, "y": -55, "size": 100,
+    "layerOrder": 4, "visible": False, "x": 0, "y": -55, "size": 100,
     "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
 }
 
@@ -688,6 +696,14 @@ project = {
 }
 
 # ---------------------------------------------------------------- validation
+def fix_stop_mutations(proj):
+    # le bloc stop avec un bloc suivant doit porter la mutation hasNext
+    for tgt in proj["targets"]:
+        for b in tgt["blocks"].values():
+            if b["opcode"] == "control_stop" and b["next"]:
+                b["mutation"] = {"tagName": "mutation", "children": [],
+                                 "hasNext": "true"}
+
 def validate(proj):
     all_ids = set()
     for tgt in proj["targets"]:
@@ -723,6 +739,7 @@ def validate(proj):
     assert len(ids) == len(set(ids))
     print("validation OK \u2014 %d blocs" % len(ids))
 
+fix_stop_mutations(project)
 validate(project)
 
 out = "ia_apprend_jouer_code_bh.sb3"
