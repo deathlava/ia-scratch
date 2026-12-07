@@ -7,8 +7,12 @@ import json, hashlib, zipfile, os
 # ---------------------------------------------------------------- ids
 def vid(name): return "v_" + name
 def lid(name): return "l_" + name
-BCAST = {"tue": "bc_tue", "passe": "bc_passe", "demarrer": "bc_demarrer"}
-BC_NAME = {"tue": "tue", "passe": "pass\u00e9", "demarrer": "d\u00e9marrer"}
+BCAST = {"tue": "bc_tue", "passe": "bc_passe", "demarrer": "bc_demarrer",
+         "lancerJeu": "bc_lancerjeu", "voirStats": "bc_voirstats",
+         "retourMenu": "bc_retourmenu"}
+BC_NAME = {"tue": "tue", "passe": "pass\u00e9", "demarrer": "d\u00e9marrer",
+           "lancerJeu": "lancerJeu", "voirStats": "voirStats",
+           "retourMenu": "retourMenu"}
 
 # ---------------------------------------------------------------- compiler
 _idc = [0]
@@ -169,6 +173,14 @@ def comp_stmt(t, node, prev_id):
     elif tag == "ask":
         bid = add_block(t, "sensing_askandwait")
         fill_input(t, bid, "QUESTION", node[1])
+    elif tag == "stopother":
+        bid = add_block(t, "control_stop",
+                        fields={"STOP_OPTION": ["other scripts in sprite", None]})
+    elif tag == "backdrop":
+        bid = add_block(t, "looks_switchbackdropto")
+        menu = add_block(t, "looks_backdrops", parent=bid, shadow=True,
+                         fields={"BACKDROP": [node[1], None]})
+        t.blocks[bid]["inputs"]["BACKDROP_CHOICE"] = [1, menu]
     elif tag == "cloneof":
         bid = add_block(t, "control_create_clone_of")
         menu = add_block(t, "control_create_clone_of_menu", parent=bid, shadow=True,
@@ -252,11 +264,21 @@ def bcasthat(t, name, x, y, *stmts):
     return hat(t, "event_whenbroadcastreceived", x, y,
                fields={"BROADCAST_OPTION": [BC_NAME[name], BCAST[name]]}, stmts=stmts)
 
+def backdrophat(t, name, x, y, *stmts):
+    return hat(t, "event_whenbackdropswitchesto", x, y,
+               fields={"BACKDROP": [name, None]}, stmts=stmts)
+
+def clickedhat(t, x, y, *stmts):
+    return hat(t, "event_whenthisspriteclicked", x, y, stmts=stmts)
+
 # ---------------------------------------------------------------- scripts
 V = lambda n: ("v", n)
 STAGE = Target("Stage", is_stage=True)
 IA = Target("IA")
 OBS = Target("Obstacle")
+BTN_PLAY = Target("BoutonJouer")
+BTN_STATS = Target("BoutonStats")
+BTN_BACK = Target("BoutonRetour")
 
 for n in ["g\u00e9n\u00e9ration", "record", "vitesse", "vivants", "indexClones",
           "obstaclePresent", "obstacleX", "geneTmp", "i", "bestI", "bestFit",
@@ -278,9 +300,10 @@ def clamp(var, lo, hi):
         ("if", ("cmp", "<", V(var), lo), ("set", var, lo)),
         ("if", ("cmp", ">", V(var), hi), ("set", var, hi)))
 
-# ---- Stage : menu des contraintes (demander, puis limiter les valeurs)
+# ---- Stage : initialisation puis menu principal (ecran Menu avec boutons)
 flaghat(STAGE, 60, 20,
-    ("set", G, 1),
+    ("backdrop", "Menu"),
+    ("set", G, 0),
     ("set", "record", 0),
     ("set", "vitesse", 6),
     ("set", "population", 20),
@@ -288,21 +311,42 @@ flaghat(STAGE, 60, 20,
     ("set", "intervalle", 1.5),
     ("set", GENE, 60),
     ("set", "obstaclePresent", 0),
-    ("set", "d\u00e9marr\u00e9", 0),
-    ("ask", "\U0001F916 MENU \u2014 Population d'IA ? (5 \u00e0 50, vide = 20)"),
+    ("set", "d\u00e9marr\u00e9", 0))
+
+# ---- Stage : bouton JOUER -> questions (contraintes) puis demarrage du jeu
+bcasthat(STAGE, "lancerJeu", 60, 320,
+    ("stopother",),
+    ("broadcast", "tue"),
+    ("set", G, 1),
+    ("set", "record", 0),
+    ("set", "vitesse", 6),
+    ("set", GENE, 60),
+    ("ask", "\U0001F916 Population d'IA ? (5 \u00e0 50, vide = 20)"),
     ("if", ("not", ("cmp", "=", ("answer",), "")),
         ("set", "population", ("answer",)),) + clamp("population", 5, 50),
-    ("ask", "MENU \u2014 Mutation \u00b1 ? (2 \u00e0 40, vide = 20)"),
+    ("ask", "Mutation \u00b1 ? (2 \u00e0 40, vide = 20)"),
     ("if", ("not", ("cmp", "=", ("answer",), "")),
         ("set", "mutation", ("answer",)),) + clamp("mutation", 2, 40),
-    ("ask", "MENU \u2014 Vitesse de d\u00e9part ? (4 \u00e0 10, vide = 6)"),
+    ("ask", "Vitesse de d\u00e9part ? (4 \u00e0 10, vide = 6)"),
     ("if", ("not", ("cmp", "=", ("answer",), "")),
         ("set", "vitesse", ("answer",)),) + clamp("vitesse", 4, 10),
-    ("ask", "MENU \u2014 Intervalle des vagues en secondes ? (1 \u00e0 3, point d\u00e9cimal ex : 1.5, vide = 1.5)"),
+    ("ask", "Intervalle des vagues en secondes ? (1 \u00e0 3, point d\u00e9cimal ex : 1.5, vide = 1.5)"),
     ("if", ("not", ("cmp", "=", ("answer",), "")),
         ("set", "intervalle", ("answer",)),) + clamp("intervalle", 1, 3),
     ("set", "d\u00e9marr\u00e9", 1),
+    ("backdrop", "Jeu"),
     ("broadcast", "demarrer"))
+
+# ---- Stage : bouton STATS -> ecran de statistiques
+bcasthat(STAGE, "voirStats", 60, 700,
+    ("backdrop", "Stats"))
+
+# ---- Stage : bouton MENU -> retour au menu principal (stoppe la partie en cours)
+bcasthat(STAGE, "retourMenu", 60, 830,
+    ("stopother",),
+    ("broadcast", "tue"),
+    ("set", "d\u00e9marr\u00e9", 0),
+    ("backdrop", "Menu"))
 
 # ---- Stage : boucle des generations (apres le menu)
 bcasthat(STAGE, "demarrer", 60, 620,
@@ -384,6 +428,18 @@ bcasthat(IA, "tue", 460, 20,
 bcasthat(IA, "passe", 460, 200,
     ("change", "mesPoints", 1))
 
+# ---- Boutons : visibilite selon l'ecran + clic
+for BTN, action in ((BTN_PLAY, "lancerJeu"), (BTN_STATS, "voirStats")):
+    backdrophat(BTN, "Menu", 60, 20, ("show",))
+    backdrophat(BTN, "Jeu", 60, 120, ("hide",))
+    backdrophat(BTN, "Stats", 60, 220, ("hide",))
+    clickedhat(BTN, 60, 320, ("broadcast", action))
+
+backdrophat(BTN_BACK, "Menu", 60, 20, ("hide",))
+backdrophat(BTN_BACK, "Jeu", 60, 120, ("show",))
+backdrophat(BTN_BACK, "Stats", 60, 220, ("show",))
+clickedhat(BTN_BACK, 60, 320, ("broadcast", "retourMenu"))
+
 # ---- Obstacle : slots (6 places max) + spawner (vagues continues)
 def libere_slot():
     return (
@@ -399,6 +455,7 @@ flaghat(OBS, 60, 20,
         ("addlist", "slotVivant", 0)),
     ("waituntil", ("cmp", "=", V("d\u00e9marr\u00e9"), 1)),
     ("forever",
+        ("waituntil", ("cmp", "=", V("d\u00e9marr\u00e9"), 1)),
         ("set", "jLoc", 1),
         ("set", "slotIdx", 0),
         ("repeatuntil", ("or",
@@ -466,14 +523,73 @@ OBS_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="60" '
            'viewBox="0 0 24 60"><rect x="2" y="1" width="20" height="58" rx="4" '
            'fill="#2fa84f" stroke="#1c6b33" stroke-width="2"/></svg>')
 
+MENU_BG = ('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" '
+           'viewBox="0 0 480 360">'
+           '<rect width="480" height="360" fill="#1d2b3a"/>'
+           '<rect y="300" width="480" height="60" fill="#7ec850"/>'
+           '<text x="240" y="95" font-family="sans-serif" font-size="30" '
+           'font-weight="bold" fill="#ffffff" text-anchor="middle">L&apos;IA QUI APPREND</text>'
+           '<text x="240" y="135" font-family="sans-serif" font-size="30" '
+           'font-weight="bold" fill="#ff9a3d" text-anchor="middle">\u00c0 SAUTER</text>'
+           '<text x="240" y="175" font-family="sans-serif" font-size="14" fill="#bcd2e8" '
+           'text-anchor="middle">Des IA apprennent seules \u00e0 sauter, par g\u00e9n\u00e9rations</text>'
+           '<text x="240" y="200" font-family="sans-serif" font-size="14" fill="#bcd2e8" '
+           'text-anchor="middle">Choisis une option :</text>'
+           '<text x="240" y="330" font-family="sans-serif" font-size="12" fill="#9fb8d0" '
+           'text-anchor="middle">Astuce : Maj + drapeau vert = mode turbo</text>'
+           '</svg>')
+
+JEU_BG = ('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" '
+          'viewBox="0 0 480 360"><rect width="480" height="360" fill="#bfe8ff"/>'
+          '<rect y="260" width="480" height="100" fill="#7ec850"/>'
+          '<rect y="256" width="480" height="6" fill="#5ba832"/></svg>')
+
+STATS_BG = ('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" '
+            'viewBox="0 0 480 360">'
+            '<rect width="480" height="360" fill="#1d2b3a"/>'
+            '<text x="240" y="45" font-family="sans-serif" font-size="26" '
+            'font-weight="bold" fill="#ffffff" text-anchor="middle">\U0001F4CA STATISTIQUES</text>'
+            '<text x="240" y="335" font-family="sans-serif" font-size="13" fill="#9fb8d0" '
+            'text-anchor="middle">Clique sur \u25c0 MENU pour revenir</text>'
+            '</svg>')
+
+PLAY_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" width="170" height="50" '
+            'viewBox="0 0 170 50">'
+            '<rect x="2" y="2" width="166" height="46" rx="12" fill="#2fa84f" '
+            'stroke="#1c6b33" stroke-width="3"/>'
+            '<text x="85" y="33" font-family="sans-serif" font-size="21" '
+            'font-weight="bold" fill="#ffffff" text-anchor="middle">\u25b6 JOUER</text>'
+            '</svg>')
+
+STATS_BTN_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" width="170" height="50" '
+                 'viewBox="0 0 170 50">'
+                 '<rect x="2" y="2" width="166" height="46" rx="12" fill="#3a7bd5" '
+                 'stroke="#25518f" stroke-width="3"/>'
+                 '<text x="85" y="33" font-family="sans-serif" font-size="19" '
+                 'font-weight="bold" fill="#ffffff" text-anchor="middle">\U0001F4CA STATS</text>'
+                 '</svg>')
+
+BACK_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" width="110" height="38" '
+            'viewBox="0 0 110 38">'
+            '<rect x="2" y="2" width="106" height="34" rx="9" fill="#57657a" '
+            'stroke="#39465a" stroke-width="3"/>'
+            '<text x="55" y="26" font-family="sans-serif" font-size="16" '
+            'font-weight="bold" fill="#ffffff" text-anchor="middle">\u25c0 MENU</text>'
+            '</svg>')
+
 def asset(svg):
     data = svg.encode("utf-8")
     md5 = hashlib.md5(data).hexdigest()
     return md5, md5 + ".svg", data
 
-md_bg, f_bg, d_bg = asset(BACKDROP)
+md_bg, f_bg, d_bg = asset(MENU_BG)
+md_jeu, f_jeu, d_jeu = asset(JEU_BG)
+md_stats, f_stats, d_stats = asset(STATS_BG)
 md_ia, f_ia, d_ia = asset(IA_SVG)
 md_ob, f_ob, d_ob = asset(OBS_SVG)
+md_play, f_play, d_play = asset(PLAY_SVG)
+md_statbtn, f_statbtn, d_statbtn = asset(STATS_BTN_SVG)
+md_back, f_back, d_back = asset(BACK_SVG)
 
 # ---------------------------------------------------------------- targets json
 def costume(name, md5ext, cx, cy):
@@ -492,7 +608,10 @@ stage = {
     "isStage": True, "name": "Stage",
     "variables": vars_dict(STAGE), "lists": lists_dict(STAGE),
     "broadcasts": BROADCASTS, "blocks": STAGE.blocks, "comments": {},
-    "currentCostume": 0, "costumes": [costume("arri\u00e8re-plan1", f_bg, 240, 180)],
+    "currentCostume": 0, "costumes": [
+        costume("Menu", f_bg, 240, 180),
+        costume("Jeu", f_jeu, 240, 180),
+        costume("Stats", f_stats, 240, 180)],
     "sounds": [], "volume": 100, "layerOrder": 0,
     "tempo": 60, "videoTransparency": 50, "videoState": "on",
     "textToSpeechLanguage": None,
@@ -517,25 +636,52 @@ obs = {
 }
 
 monitors = []
-STATS_COL1 = [G, "record", "vivants", "vitesse", GENE]
-STATS_COL2 = ["population", "mutation", "intervalle"]
-y = 5
+STATS_COL1 = [G, "record", GENE, "vivants"]
+STATS_COL2 = ["vitesse", "population", "mutation", "intervalle"]
+y = 130
 for vname in STATS_COL1:
     monitors.append({"id": vid(vname), "mode": "default", "opcode": "data_variable",
                      "params": {"VARIABLE": vname}, "sprite": None, "value": 0,
-                     "width": 0, "height": 0, "x": 5, "y": y, "visible": True,
+                     "width": 0, "height": 0, "x": -238, "y": y, "visible": True,
                      "sliderMin": 0, "sliderMax": 100, "isDiscrete": True})
-    y += 28
-y = 5
+    y -= 28
+y = 130
 for vname in STATS_COL2:
     monitors.append({"id": vid(vname), "mode": "default", "opcode": "data_variable",
                      "params": {"VARIABLE": vname}, "sprite": None, "value": 0,
-                     "width": 0, "height": 0, "x": 165, "y": y, "visible": True,
+                     "width": 0, "height": 0, "x": 130, "y": y, "visible": True,
                      "sliderMin": 0, "sliderMax": 100, "isDiscrete": True})
-    y += 28
+    y -= 28
+
+btn_play = {
+    "isStage": False, "name": "BoutonJouer",
+    "variables": {}, "lists": {}, "broadcasts": BROADCASTS,
+    "blocks": BTN_PLAY.blocks, "comments": {}, "currentCostume": 0,
+    "costumes": [costume("JOUER", f_play, 85, 25)], "sounds": [], "volume": 100,
+    "layerOrder": 3, "visible": True, "x": 0, "y": 15, "size": 100,
+    "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
+}
+
+btn_stats = {
+    "isStage": False, "name": "BoutonStats",
+    "variables": {}, "lists": {}, "broadcasts": BROADCASTS,
+    "blocks": BTN_STATS.blocks, "comments": {}, "currentCostume": 0,
+    "costumes": [costume("STATS", f_statbtn, 85, 25)], "sounds": [], "volume": 100,
+    "layerOrder": 4, "visible": True, "x": 0, "y": -55, "size": 100,
+    "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
+}
+
+btn_back = {
+    "isStage": False, "name": "BoutonRetour",
+    "variables": {}, "lists": {}, "broadcasts": BROADCASTS,
+    "blocks": BTN_BACK.blocks, "comments": {}, "currentCostume": 0,
+    "costumes": [costume("MENU", f_back, 55, 19)], "sounds": [], "volume": 100,
+    "layerOrder": 5, "visible": False, "x": -180, "y": 155, "size": 100,
+    "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
+}
 
 project = {
-    "targets": [stage, ia, obs],
+    "targets": [stage, ia, obs, btn_play, btn_stats, btn_back],
     "monitors": monitors,
     "extensions": [],
     "meta": {"semver": "3.0.0", "vm": "2.3.4", "agent": "Vibe Code"},

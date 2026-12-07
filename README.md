@@ -9,13 +9,21 @@ comme dans les vidéos de [Code BH](https://www.youtube.com/@codebh).
 1. Va sur [scratch.mit.edu](https://scratch.mit.edu/projects/editor/)
 2. **Fichier → Charger depuis votre ordinateur**
 3. Choisis le fichier `ia_apprend_jouer_code_bh.sb3`
-4. Clique sur **🟩 (drapeau vert)** : le **menu** s'ouvre, réponds (ou laisse vide), et l'évolution démarre !
+4. Clique sur **🟩 (drapeau vert)** : le **menu principal** s'ouvre avec deux boutons :
+   - **▶ JOUER** : choisit tes contraintes (ou Entrée = défaut) puis lance l'évolution
+   - **📊 STATS** : écran de statistiques dédié, avec le bouton **◀ MENU** pour revenir
 
 💡 **Astuce évolution rapide** : maintiens **Maj (Shift)** en cliquant sur le drapeau vert → mode turbo, les générations défilent beaucoup plus vite.
 
-## ⚙️ Le menu (contraintes)
+## 🖥️ Les 3 écrans
 
-Au lancement, le jeu demande 4 réglages (appuie sur Entrée pour garder la valeur par défaut) :
+- **Menu principal** (écran sombre avec le titre) : boutons **▶ JOUER** et **📊 STATS**
+- **Jeu** : l'évolution en direct (les boutons disparaissent), avec **◀ MENU** en haut à gauche pour interrompre et revenir au menu
+- **📊 Statistiques** : tous les compteurs en grand, affichés en permanence sur les deux colonnes de l'écran
+
+## ⚙️ Les contraintes (quand tu cliques sur ▶ JOUER)
+
+Le jeu demande 4 réglages (appuie sur Entrée pour garder la valeur par défaut) :
 
 | Réglage | Rôle | Limites |
 |---|---|---|
@@ -24,7 +32,7 @@ Au lancement, le jeu demande 4 réglages (appuie sur Entrée pour garder la vale
 | **Vitesse de départ** | vitesse des obstacles | 4 à 10 (défaut 6) |
 | **Intervalle des vagues** | secondes entre deux obstacles (point décimal : 1.5) | 1 à 3 (défaut 1.5) |
 
-## 📊 Les stats à l'écran
+## 📊 Les stats (visibles sur l'écran Stats et pendant le jeu)
 
 - **génération** : numéro de la génération en cours
 - **record** : meilleur score jamais atteint (obstacles passés par une IA)
