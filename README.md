@@ -9,8 +9,8 @@ C'est un **platformeur à niveaux auto-générés** avec un **monde statique** :
 génération, le niveau est généré tout seul **une seule fois** (obstacles immobiles,
 cactus géants, îles flottantes à des hauteurs aléatoires) et **tous les bots courent
 exactement le même niveau**. Ce sont **les IA qui se déplacent elles-mêmes** : elles
-courent vers la droite, **reculent à gauche** pour prendre de l'élan, sautent par-dessus
-les obstacles et peuvent atterrir sur les plateformes. Le niveau change dès que
+courent vers la droite, **reculent à gauche** pour prendre de l'élan et sautent par-dessus
+les obstacles (les îles flottantes sont décoratives). Le niveau change dès que
 **tous les bots sont morts ou ont franchi la ligne d'arrivée** (à droite de l'écran).
 
 ## ▶️ Comment ouvrir le jeu
@@ -38,14 +38,19 @@ mode turbo, les générations défilent beaucoup plus vite.
 
 ## ⚙️ Les contraintes (bouton ⚙ OPTIONS)
 
-Le jeu pose 4 questions (**Entrée** = valeur inchangée) :
+Le jeu pose 9 questions (**Entrée** = valeur inchangée) :
 
 | Réglage | Rôle | Limites |
 |---|---|---|
 | **Population d'IA** | nombre d'IA testées par génération | 5 à 50 (défaut 20) |
-| **Mutation ±** | amplitude du hasard autour des meilleurs gènes | 2 à 40 (défaut 20) |
+| **Mutation %** | chance qu'un gène mute en se dupliquant (+ amplitude du hasard) | 2 à 40 (défaut 20) |
 | **Vitesse de départ** | vitesse de course des bots | 4 à 10 (défaut 6) |
 | **Intervalle des vagues** | (réservé, sans effet sur le monde statique) | 1 à 3 (défaut 1.5) |
+| **Force du saut** | puissance du saut des bots | 8 à 20 (défaut 14) |
+| **Gravité** | 1 = lune, 3 = lourd | 1 à 3 (défaut 1) |
+| **Bonus d'arrivée** | récompense de la ligne d'arrivée | 10 à 50 (défaut 20) |
+| **Pénalité de mort** | récompense perdue en mourant | 0 à 5 (défaut 1) |
+| **Taille des obstacles** | taille des cactus en % | 60 à 140 (défaut 100) |
 
 ## 📈 Les niveaux auto-générés
 
@@ -84,6 +89,8 @@ Compteurs affichés :
 - **gène recul** : de combien la meilleure IA recule avant de sauter (prise d'élan)
 - **vitesse** : vitesse de course des bots
 - **population / mutation / intervalle** : tes réglages
+- **force saut / gravité / bonus arrivée / pénalité / taille obs** : tes réglages physiques
+- **survivants** : nombre d'IA rescapées de la dernière sélection (la moitié de la population)
 
 ## 🎁 Le système de récompense
 
@@ -92,11 +99,24 @@ Chaque IA gagne des **récompenses** pendant sa vie, et c'est ça qui guide l'é
 | Événement | Récompense | Effet visuel |
 |---|---|---|
 | Elle dépasse un obstacle | **+1** | pop-up **+1 ⭐** doré |
-| Elle franchit la ligne d'arrivée | **+20** | bannière **🏁 ARRIVÉE +20 !** |
-| Elle meurt sur un obstacle | **−1** | croix **✗** rouge |
+| Elle franchit la ligne d'arrivée | **+ bonus arrivée** | bannière **🏁 ARRIVÉE !** |
+| Elle meurt sur un obstacle | **− pénalité** | croix **✗** rouge |
 
 À la fin de chaque génération, la récompense de la meilleure IA est ajoutée à la
-courbe du graphique, et ses 2 gènes servent de modèle à la génération suivante.
+courbe du graphique.
+
+## 🧬 La sélection naturelle (50 % éliminés !)
+
+À la fin de chaque génération :
+
+1. Les **50 % des IA avec le moins de récompense meurent** — leurs gènes sont jetés.
+2. Les **survivants se dupliquent** pour repeupler la génération suivante : chaque
+   nouveau bot est une **copie exacte** d'un survivant pris au hasard… avec une
+   **chance de mutation** (réglable dans OPTIONS) d'obtenir `gène ± hasard`.
+3. Une bannière **🧬 SÉLECTION −50%** s'affiche à chaque élimination.
+
+C'est de la vraie sélection naturelle : plus une IA gagne de récompenses, plus ses gènes
+ont de chances d'être copiés dans la génération suivante.
 
 ## 🧠 Comment ça marche (les bots deviennent forts)
 
@@ -106,12 +126,16 @@ Chaque IA possède **2 gènes** :
 - **gène recul** : si l'obstacle est encore plus près, elle **recule à gauche** d'abord
   (prise d'élan) avant de sauter
 
-- **Génération 1** : tous les gènes sont **aléatoires** → les bots sont très cons,
-  la plupart foncent dans le premier obstacle. 😵
-- Chaque bot accumule sa **récompense** : +1 par obstacle dépassé, +20 à l'arrivée,
-  −1 s'il meurt. 🎁
-- Quand toutes sont mortes ou arrivées : le programme prend les gènes des bots avec la
-  **meilleure récompense** et crée une nouvelle population = `meilleurs gènes ± mutation`
+- **Génération 1** : les bots sont **presque incapables de bouger** — l'apprentissage
+  n'est qu'à **30 %** : la plupart hésitent, font des pas de travers, sautent dans le vide
+  ou foncent dans le premier obstacle. 😵
+- L'**apprentissage** monte à chaque génération (+15 %) : à la génération 6, les bots ne
+  font plus n'importe quoi et n'écoutent que leurs gènes (le compteur **apprentissage**
+  s'affiche en jeu).
+- Chaque bot accumule sa **récompense** : +1 par obstacle dépassé, bonus à l'arrivée,
+  −pénalité s'il meurt. 🎁
+- Quand toutes sont mortes ou arrivées : les **50 % avec le moins de récompense sont
+  éliminés**, et les survivants **se dupliquent avec une chance de mutation**
   (**sélection naturelle + mutation**).
 - La **vitesse augmente** à chaque génération et le **niveau monte** quand le record
   s'améliore → les bots doivent continuer à s'adapter.
@@ -122,14 +146,15 @@ population enchaîne sauts et prises d'élan — les bots cons sont devenus des 
 ## 🔧 Pour bidouiller (ouvre les blocs !)
 
 - `Stage` : le menu, les réglages, la boucle des générations et la montée de niveau
-- `IA` : la physique (gravité `-1`, force du saut `14`), les 2 gènes et la décision
-  avancer / reculer / sauter (les bots bougent **droite et gauche** tout seuls)
+- `IA` : la physique (gravité, force du saut), l'**apprentissage** (les bots sont maladroits
+  au début), les 2 gènes et la décision avancer / reculer / sauter (les bots bougent
+  **droite et gauche** tout seuls)
 - `Obstacle` : le **générateur de niveau statique** (pose tout le niveau d'un coup à des
   positions fixes au début de chaque génération) + spawner à **slots** (6 obstacles maximum)
-- `Pop` : les récompenses visuelles (**+1 ⭐**, **✗**, **🏁 ARRIVÉE +20 !**)
+- `Pop` : les récompenses visuelles (**+1 ⭐**, **✗**, **🏁 ARRIVÉE !**, **🧬 SÉLECTION −50%**)
 - `Point` : les points du **graphique** de récompense (1 clone = 1 génération)
-- `Plateforme` : les îles flottantes immobiles (6 slots, positions publiées pour que les
-  IA atterrissent dessus)
+- `Plateforme` : les îles flottantes immobiles (décor : les IA ne peuvent pas atterrir
+  dessus, c'est ce qui corrigeait le bug « les bots volent »)
 - `Nuage` : parallaxe (les nuages défilent à la vitesse du jeu)
 - `Annonce` : la bannière ⭐ NIVEAU SUPÉRIEUR !
 

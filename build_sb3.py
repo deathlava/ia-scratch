@@ -12,12 +12,14 @@ BCAST = {"tue": "bc_tue", "demarrer": "bc_demarrer",
          "retourMenu": "bc_retourmenu", "options": "bc_options",
          "niveauUp": "bc_niveauup", "nouveauNiveau": "bc_nouveauniveau",
          "bravo": "bc_bravo", "oups": "bc_oups", "arrivee": "bc_arrivee",
+         "selection": "bc_selection",
          "majGraph": "bc_majgraph", "effacePoints": "bc_effacepoints"}
 BC_NAME = {"tue": "tue", "demarrer": "d\u00e9marrer",
            "lancerJeu": "lancerJeu", "voirStats": "voirStats",
            "retourMenu": "retourMenu", "options": "options",
            "niveauUp": "niveauSup\u00e9rieur", "nouveauNiveau": "nouveau niveau",
            "bravo": "bravo +1", "oups": "oups", "arrivee": "arriv\u00e9e +20",
+           "selection": "s\u00e9lection",
            "majGraph": "maj graphique", "effacePoints": "efface points"}
 
 # ---------------------------------------------------------------- compiler
@@ -79,6 +81,11 @@ def comp_rep(t, node, owner):
         bid = add_block(t, opmap[node[1]], parent=owner)
         fill_input(t, bid, "NUM1", node[2])
         fill_input(t, bid, "NUM2", node[3])
+        return (bid, False)
+    if tag == "mathop":
+        bid = add_block(t, "operator_mathop", parent=owner,
+                        fields={"OPERATOR": [node[1], None]})
+        fill_input(t, bid, "NUM", node[2])
         return (bid, False)
     if tag == "rand":
         bid = add_block(t, "operator_random", parent=owner)
@@ -313,16 +320,19 @@ for n in ["g\u00e9n\u00e9ration", "record", "vitesse", "vivants", "indexClones",
           "geneTmp", "i", "bestI", "bestFit",
           "population", "mutation", "intervalle", "slotIdx", "d\u00e9marr\u00e9",
           "niveau", "tailleObstacle", "niveauFini", "jLoc2", "xSpawn",
-          "ecranStats", "graphI", "graphX", "graphY",
+          "ecranStats", "graphI", "graphX", "graphY", "apprentissage",
+          "force saut", "gravit\u00e9", "bonus arriv\u00e9e", "p\u00e9nalit\u00e9", "taille obs",
+          "nbSurv", "worstFit", "worstI", "survivants",
           "g\u00e8ne du meilleur", "g\u00e8ne recul"]:
     STAGE.addvar(n)
 for n in ["genes", "genesB", "fitness", "slotX", "slotVivant", "platX", "platY",
-          "lvlType", "lvlD", "lvlHaut", "lvlTaille", "histo"]:
+          "lvlType", "lvlD", "lvlHaut", "lvlTaille", "histo",
+          "survivants saut", "survivants recul"]:
     STAGE.addlist(n)
 for n in ["platIdx", "hauteurPlat"]:
     STAGE.addvar(n)
 for n in ["vy", "monGene", "monGene2", "monIndex", "mesPoints", "auSol", "maTaille",
-          "surPlat", "ptsTmp", "obDist", "recul", "precPts"]:
+          "ptsTmp", "obDist", "recul", "precPts"]:
     IA.addvar(n)
 for n in ["monSlot", "monY"]:
     PLAT.addvar(n)
@@ -337,14 +347,22 @@ for n in ["estClone"]:
 G = "g\u00e9n\u00e9ration"
 GENE = "g\u00e8ne du meilleur"
 GENEB = "g\u00e8ne recul"
+SURVG = "survivants saut"
+SURVB = "survivants recul"
+FORCE = "force saut"
+GRAV = "gravit\u00e9"
+BONUS = "bonus arriv\u00e9e"
+PENAL = "p\u00e9nalit\u00e9"
+TOBS = "taille obs"
 
 def clamp(var, lo, hi):
     return (
         ("if", ("cmp", "<", V(var), lo), ("set", var, lo)),
         ("if", ("cmp", ">", V(var), hi), ("set", var, hi)))
 
-MON_GAME = ["niveau", G, "record", "vivants", "vitesse"]
-MON_STATS = [G, "record", GENE, GENEB, "population", "mutation", "vitesse", "intervalle"]
+MON_GAME = ["niveau", G, "record", "vivants", "vitesse", "apprentissage"]
+MON_STATS = [G, "record", GENE, GENEB, "population", "mutation", "vitesse", "intervalle",
+             FORCE, GRAV, BONUS, PENAL, TOBS, "survivants"]
 
 def show_mons(names):
     return [("showvar", n) for n in names]
@@ -364,10 +382,18 @@ flaghat(STAGE, 60, 20,
     ("set", "intervalle", 1.5),
     ("set", GENE, 30),
     ("set", GENEB, 15),
+    ("set", FORCE, 14),
+    ("set", GRAV, 1),
+    ("set", BONUS, 20),
+    ("set", PENAL, 1),
+    ("set", TOBS, 100),
     ("set", "d\u00e9marr\u00e9", 0),
     ("set", "tailleObstacle", 100),
     ("set", "ecranStats", 0),
     ("deleteall", "histo"),
+    ("deleteall", SURVG),
+    ("deleteall", SURVB),
+    ("set", "survivants", 0),
     *hide_mons(MON_GAME + MON_STATS))
 
 # ---- Stage : bouton JOUER -> demarrage immediat avec les reglages actuels
@@ -380,6 +406,9 @@ bcasthat(STAGE, "lancerJeu", 60, 320,
     ("set", "vitesse", 6),
     ("set", GENE, 30),
     ("set", GENEB, 15),
+    ("deleteall", SURVG),
+    ("deleteall", SURVB),
+    ("set", "survivants", 0),
     ("set", "d\u00e9marr\u00e9", 1),
     ("backdrop", "Jeu"),
     ("set", "ecranStats", 0),
@@ -400,7 +429,22 @@ bcasthat(STAGE, "options", 60, 450,
         ("set", "vitesse", ("answer",)),) + clamp("vitesse", 4, 10),
     ("ask", "Intervalle des vagues en s ? (1 \u00e0 3, ex : 1.5, vide = inchang\u00e9)"),
     ("if", ("not", ("cmp", "=", ("answer",), "")),
-        ("set", "intervalle", ("answer",)),) + clamp("intervalle", 1, 3))
+        ("set", "intervalle", ("answer",)),) + clamp("intervalle", 1, 3),
+    ("ask", "Force du saut ? (8 \u00e0 20, vide = inchang\u00e9)"),
+    ("if", ("not", ("cmp", "=", ("answer",), "")),
+        ("set", FORCE, ("answer",)),) + clamp(FORCE, 8, 20),
+    ("ask", "Gravit\u00e9 ? (1 = lune, 3 = lourd, vide = inchang\u00e9)"),
+    ("if", ("not", ("cmp", "=", ("answer",), "")),
+        ("set", GRAV, ("answer",)),) + clamp(GRAV, 1, 3),
+    ("ask", "Bonus d'arriv\u00e9e ? (10 \u00e0 50, vide = inchang\u00e9)"),
+    ("if", ("not", ("cmp", "=", ("answer",), "")),
+        ("set", BONUS, ("answer",)),) + clamp(BONUS, 10, 50),
+    ("ask", "P\u00e9nalit\u00e9 de mort ? (0 \u00e0 5, vide = inchang\u00e9)"),
+    ("if", ("not", ("cmp", "=", ("answer",), "")),
+        ("set", PENAL, ("answer",)),) + clamp(PENAL, 0, 5),
+    ("ask", "Taille des obstacles en % ? (60 \u00e0 140, vide = inchang\u00e9)"),
+    ("if", ("not", ("cmp", "=", ("answer",), "")),
+        ("set", TOBS, ("answer",)),) + clamp(TOBS, 60, 140))
 
 # ---- Stage : bouton STATS -> ecran de statistiques avec graphique
 bcasthat(STAGE, "voirStats", 60, 700,
@@ -409,6 +453,7 @@ bcasthat(STAGE, "voirStats", 60, 700,
     ("hidevar", "niveau"),
     *show_mons(MON_STATS),
     ("set", "ecranStats", 1),
+    ("hidevar", "apprentissage"),
     ("broadcast", "majGraph"))
 
 # ---- Stage : bouton MENU -> retour au menu principal (stoppe la partie en cours)
@@ -431,17 +476,33 @@ bcasthat(STAGE, "demarrer", 60, 620,
         ("deleteall", "genesB"),
         ("deleteall", "fitness"),
         ("set", "indexClones", 0),
+        ("set", "apprentissage", ("op", "+", 30,
+            ("op", "*", 15, ("op", "-", V(G), 1)))),
+        ("if", ("cmp", ">", V("apprentissage"), 100),
+            ("set", "apprentissage", 100)),
         ("repeat", V("population"),
             ("change", "indexClones", 1),
-            ("set", "geneTmp", ("op", "+", V(GENE),
-                ("rand", ("op", "*", V("mutation"), -1), V("mutation")))),
+            ("ifelse", ("cmp", ">", ("length", SURVG), 0),
+                [("set", "geneTmp", ("item", SURVG,
+                    ("rand", 1, ("length", SURVG)))),
+                 ("if", ("not", ("cmp", ">", ("rand", 1, 100), V("mutation"))),
+                     ("set", "geneTmp", ("op", "+", V("geneTmp"),
+                         ("rand", ("op", "*", V("mutation"), -1), V("mutation")))))],
+                [("set", "geneTmp", ("op", "+", V(GENE),
+                    ("rand", ("op", "*", V("mutation"), -1), V("mutation"))))]),
             ("if", ("cmp", "<", V("geneTmp"), 10),
                 ("set", "geneTmp", 10)),
             ("if", ("cmp", ">", V("geneTmp"), 80),
                 ("set", "geneTmp", 80)),
             ("addlist", "genes", V("geneTmp")),
-            ("set", "geneTmp", ("op", "+", V(GENEB),
-                ("rand", ("op", "*", V("mutation"), -1), V("mutation")))),
+            ("ifelse", ("cmp", ">", ("length", SURVB), 0),
+                [("set", "geneTmp", ("item", SURVB,
+                    ("rand", 1, ("length", SURVB)))),
+                 ("if", ("not", ("cmp", ">", ("rand", 1, 100), V("mutation"))),
+                     ("set", "geneTmp", ("op", "+", V("geneTmp"),
+                         ("rand", ("op", "*", V("mutation"), -1), V("mutation")))))],
+                [("set", "geneTmp", ("op", "+", V(GENEB),
+                    ("rand", ("op", "*", V("mutation"), -1), V("mutation"))))]),
             ("if", ("cmp", "<", V("geneTmp"), 0),
                 ("set", "geneTmp", 0)),
             ("if", ("cmp", ">", V("geneTmp"), 35),
@@ -457,6 +518,33 @@ bcasthat(STAGE, "demarrer", 60, 620,
             ("cmp", ">", ("timer",), 30))),
         ("broadcast", "tue"),
         ("waituntil", ("cmp", "=", V("vivants"), 0)),
+        ("set", "nbSurv", ("mathop", "floor",
+            ("op", "/", V("population"), 2))),
+        ("if", ("cmp", "<", V("nbSurv"), 1),
+            ("set", "nbSurv", 1)),
+        ("repeat", ("op", "-", V("population"), V("nbSurv")),
+            ("set", "worstFit", 999999),
+            ("set", "worstI", 1),
+            ("set", "i", 1),
+            ("repeat", V("population"),
+                ("if", ("and",
+                    ("cmp", "<", ("item", "fitness", V("i")), V("worstFit")),
+                    ("cmp", ">", ("item", "fitness", V("i")), -1)),
+                    ("set", "worstFit", ("item", "fitness", V("i"))),
+                    ("set", "worstI", V("i"))),
+                ("change", "i", 1)),
+            ("replace", "fitness", V("worstI"), -1)),
+        ("deleteall", SURVG),
+        ("deleteall", SURVB),
+        ("set", "i", 1),
+        ("repeat", V("population"),
+            ("if", ("cmp", ">", ("item", "fitness", V("i")), -1),
+                ("addlist", SURVG, ("item", "genes", V("i"))),
+                ("addlist", SURVB, ("item", "genesB", V("i")))),
+            ("change", "i", 1)),
+        ("set", "survivants", ("length", SURVG)),
+        ("if", ("cmp", "=", V("ecranStats"), 0),
+            ("broadcast", "selection")),
         ("set", "i", 1),
         ("set", "bestFit", 0),
         ("set", "bestI", 1),
@@ -483,33 +571,9 @@ bcasthat(STAGE, "demarrer", 60, 620,
                 ("set", "vitesse", 12)),
             ("broadcast", "niveauUp"))))
 
-# ---- IA : atterrissage sur les plateformes (platformeur infini)
-# les plateformes publient platX/platY ; scan deroule des 6 slots
-def atterri_slot(n):
-    return ("if", ("and",
-        ("cmp", "<", ("item", "platX", n), 9000),
-        ("and",
-            ("cmp", "<", ("op", "-", ("xpos",), ("item", "platX", n)), 45),
-            ("and",
-                ("cmp", ">", ("op", "-", ("xpos",), ("item", "platX", n)), -45),
-                ("and",
-                    ("cmp", "<", ("op", "-", ("ypos",), ("op", "+", ("item", "platY", n), 22)), 14),
-                    ("cmp", ">", ("op", "-", ("ypos",), ("op", "+", ("item", "platY", n), 22)), -10))))),
-        ("sety", ("op", "+", ("item", "platY", n), 22)),
-        ("set", "vy", 0),
-        ("set", "auSol", 1))
-
-def sur_slot(n):
-    return ("if", ("and",
-        ("cmp", "<", ("item", "platX", n), 9000),
-        ("and",
-            ("cmp", "<", ("op", "-", ("xpos",), ("item", "platX", n)), 45),
-            ("and",
-                ("cmp", ">", ("op", "-", ("xpos",), ("item", "platX", n)), -45),
-                ("and",
-                    ("cmp", "<", ("op", "-", ("ypos",), ("op", "+", ("item", "platY", n), 22)), 8),
-                    ("cmp", ">", ("op", "-", ("ypos",), ("op", "+", ("item", "platY", n), 22)), -8))))),
-        ("set", "surPlat", 1))
+# ---- IA : les iles flottantes sont DECORATIVES
+# (un bot qui atterrissait sur une ile rebondissait sans fin au-dessus des
+# obstacles et ne mourait jamais : le bug "ils fly")
 
 # ---- IA : obstacle le plus proche DEVANT moi (scan deroule des 6 slots)
 def scan_devant(n):
@@ -540,7 +604,7 @@ def decision_bot():
             [("changex", ("op", "*", ("op", "/", V("vitesse"), 3), -1)),
              ("change", "recul", 1)],
             [("set", "recul", 0),
-             ("set", "vy", 14),
+             ("set", "vy", V(FORCE)),
              ("set", "auSol", 0)])],
         [("changex", ("op", "/", V("vitesse"), 3))])
 
@@ -558,25 +622,24 @@ clonehat(IA, 60, 20,
     ("forever",
         ("if", ("cmp", "=", V("auSol"), 0),
             ("changey", V("vy")),
-            ("change", "vy", -1),
+            ("change", "vy", ("op", "*", -1, V(GRAV))),
             ("if", ("cmp", "<", ("ypos",), -65),
                 ("sety", -65),
                 ("set", "vy", 0),
                 ("set", "auSol", 1))),
-        ("if", ("and", ("cmp", "=", V("auSol"), 0), ("cmp", "<", V("vy"), 0)),
-            atterri_slot(1), atterri_slot(2), atterri_slot(3),
-            atterri_slot(4), atterri_slot(5), atterri_slot(6)),
-        ("if", ("and", ("cmp", "=", V("auSol"), 1), ("cmp", ">", ("ypos",), -30)),
-            ("set", "surPlat", 0),
-            sur_slot(1), sur_slot(2), sur_slot(3),
-            sur_slot(4), sur_slot(5), sur_slot(6),
-            ("if", ("cmp", "=", V("surPlat"), 0),
-                ("set", "auSol", 0))),
         ("if", ("cmp", "=", V("auSol"), 1),
             ("set", "obDist", 9999),
             scan_devant(1), scan_devant(2), scan_devant(3),
             scan_devant(4), scan_devant(5), scan_devant(6),
-            decision_bot()),
+            ("ifelse", ("cmp", ">", ("rand", 1, 100), V("apprentissage")),
+                [("if", ("cmp", "=", ("rand", 1, 4), 1),
+                    ("changex", ("op", "*", ("op", "/", V("vitesse"), 9), -1))),
+                 ("if", ("cmp", ">", ("rand", 1, 4), 2),
+                    ("changex", ("op", "/", V("vitesse"), 9))),
+                 ("if", ("cmp", "<", ("rand", 1, 100), 8),
+                    ("set", "vy", V(FORCE)),
+                    ("set", "auSol", 0))],
+                [decision_bot()])),
         ("if", ("cmp", "=", V("auSol"), 0),
             ("changex", ("op", "/", V("vitesse"), 3))),
         ("if", ("cmp", "<", ("xpos",), -235),
@@ -589,16 +652,16 @@ clonehat(IA, 60, 20,
             ("broadcast", "bravo")),
         ("set", "precPts", V("mesPoints")),
         ("if", ("cmp", ">", ("xpos",), 225),
-            ("replace", "fitness", V("monIndex"), ("op", "+", V("mesPoints"), 20)),
+            ("replace", "fitness", V("monIndex"), ("op", "+", V("mesPoints"), V(BONUS))),
             ("change", "vivants", -1),
             ("hide",),
             ("broadcast", "arrivee"),
             ("deleteclone",)),
         ("if", ("touching", "Obstacle"),
             ("replace", "fitness", V("monIndex"), 0),
-            ("if", ("cmp", ">", V("mesPoints"), 1),
+            ("if", ("cmp", ">", V("mesPoints"), V(PENAL)),
                 ("replace", "fitness", V("monIndex"),
-                    ("op", "-", V("mesPoints"), 1))),
+                    ("op", "-", V("mesPoints"), V(PENAL)))),
             ("change", "vivants", -1),
             ("hide",),
             ("broadcast", "oups"),
@@ -691,6 +754,13 @@ bcasthat(POP, "arrivee", 60, 700,
     ("show",),
     ("wait", 1),
     ("hide",))
+bcasthat(POP, "selection", 60, 940,
+    ("costume", "selection"),
+    ("goto", 0, 40),
+    ("front",),
+    ("show",),
+    ("wait", 1),
+    ("hide",))
 
 # ---- Point : GRAPHIQUE de la recompense (ecran Stats)
 # un clone = un point de la courbe : x = generation, y = recompense du meilleur.
@@ -704,8 +774,8 @@ def graph_axes():
                 ("set", "graphX", ("op", "+", -218, ("op", "*", 13, V("graphI")))),
                 ("set", "graphY", ("op", "+", -120,
                     ("op", "*", 5, ("item", "histo", V("graphI"))))),
-                ("if", ("cmp", ">", V("graphY"), 80),
-                    ("set", "graphY", 80)),
+                ("if", ("cmp", ">", V("graphY"), 55),
+                    ("set", "graphY", 55)),
                 ("if", ("cmp", "<", V("graphY"), -120),
                     ("set", "graphY", -120)),
                 ("cloneof", "_myself_"))))
@@ -785,9 +855,9 @@ def etape_niveau():
         ("addlist", "lvlType", V("typeTmp")),
         ("addlist", "lvlD", V("xSpawn")),
         ("addlist", "lvlHaut", ("rand", -20, 10)),
-        ("set", "tailleTmp", 100),
+        ("set", "tailleTmp", V(TOBS)),
         ("if", ("cmp", "=", V("typeTmp"), 3),
-            ("set", "tailleTmp", 130)),
+            ("set", "tailleTmp", ("op", "/", ("op", "*", 13, V(TOBS)), 10))),
         ("addlist", "lvlTaille", V("tailleTmp")))
 
 bcasthat(OBS, "nouveauNiveau", 60, 20,
@@ -968,7 +1038,7 @@ STATS_BG = svg(480, 360,
     '<text x="240" y="30" font-family="sans-serif" font-size="24" font-weight="bold" '
     'fill="#ffffff" text-anchor="middle">\U0001F4CA COURBE DE R\u00c9COMPENSE</text>'
     '<text x="240" y="54" font-family="sans-serif" font-size="12" fill="#8f9bd0" '
-    'text-anchor="middle">r\u00e9compense de la meilleure IA \u00e0 chaque g\u00e9n\u00e9ration (+1 obstacle, +20 arriv\u00e9e, -1 si mort)</text>'
+    'text-anchor="middle">r\u00e9compense de la meilleure IA \u00e0 chaque g\u00e9n\u00e9ration (+1 obstacle, bonus arriv\u00e9e, -p\u00e9nalit\u00e9 si mort)</text>'
     '<text x="30" y="98" font-family="sans-serif" font-size="11" fill="#8f9bd0">r\u00e9compense</text>'
     '<text x="425" y="325" font-family="sans-serif" font-size="11" fill="#8f9bd0" '
     'text-anchor="end">g\u00e9n\u00e9rations \u2192</text>'
@@ -1034,7 +1104,13 @@ POP_ARR_SVG = svg(180, 46,
     '<rect x="3" y="5" width="174" height="38" rx="12" fill="#000000" opacity="0.35"/>'
     '<rect x="1" y="1" width="174" height="38" rx="12" fill="#37c24f" stroke="#1f7d31" stroke-width="3"/>'
     '<text x="88" y="28" font-family="sans-serif" font-size="19" font-weight="bold" '
-    'fill="#ffffff" text-anchor="middle">\U0001f3c1 ARRIV\u00c9E +20 !</text>')
+    'fill="#ffffff" text-anchor="middle">\U0001f3c1 ARRIV\u00c9E !</text>')
+
+POP_SEL_SVG = svg(200, 46,
+    '<rect x="3" y="5" width="194" height="38" rx="12" fill="#000000" opacity="0.35"/>'
+    '<rect x="1" y="1" width="194" height="38" rx="12" fill="#8a4fd8" stroke="#5b2f9e" stroke-width="3"/>'
+    '<text x="97" y="28" font-family="sans-serif" font-size="18" font-weight="bold" '
+    'fill="#ffffff" text-anchor="middle">\U0001f9ec S\u00c9LECTION -50%</text>')
 
 POINT_SVG = svg(10, 10,
     '<circle cx="5" cy="5" r="3.6" fill="#ffb03a" stroke="#a85e00" stroke-width="1.6"/>')
@@ -1059,13 +1135,14 @@ md_plat, f_plat, d_plat = asset(PLAT_SVG)
 md_pp, f_pp, d_pp = asset(POP_PLUS_SVG)
 md_pc, f_pc, d_pc = asset(POP_CROIX_SVG)
 md_pa, f_pa, d_pa = asset(POP_ARR_SVG)
+md_ps, f_ps, d_ps = asset(POP_SEL_SVG)
 md_pt, f_pt, d_pt = asset(POINT_SVG)
 
 ALL_ASSETS = [(f_bg, d_bg), (f_jeu, d_jeu), (f_stats, d_stats), (f_ia, d_ia),
               (f_ob, d_ob), (f_play, d_play), (f_statbtn, d_statbtn),
               (f_back, d_back), (f_opt, d_opt), (f_cloud, d_cloud),
               (f_band, d_band), (f_plat, d_plat), (f_pp, d_pp), (f_pc, d_pc),
-              (f_pa, d_pa), (f_pt, d_pt)]
+              (f_pa, d_pa), (f_ps, d_ps), (f_pt, d_pt)]
 
 # ---------------------------------------------------------------- targets json
 def costume(name, md5ext, cx, cy):
@@ -1131,11 +1208,11 @@ plat = {
 
 monitors = []
 MON_POS = {"niveau": (-238, 130), G: (-238, 102), "record": (-238, 74),
-           "vivants": (-238, 46), "vitesse": (-238, 18), GENE: (-238, -10),
-           GENEB: (-238, -122),
-           "population": (-238, -38), "mutation": (-238, -66),
-           "intervalle": (-238, -94)}
-for vname in ["niveau", G, "record", "vivants", "vitesse", GENE, GENEB,
+           "vivants": (-238, 46), "vitesse": (-238, 18), "apprentissage": (-238, -10),
+           GENE: (-238, -38), GENEB: (-238, -122),
+           "population": (-238, -66), "mutation": (-238, -94),
+           "intervalle": (-238, -122)}
+for vname in ["niveau", G, "record", "vivants", "vitesse", "apprentissage", GENE, GENEB,
               "population", "mutation", "intervalle"]:
     mx, my = MON_POS[vname]
     monitors.append({"id": vid(vname), "mode": "default", "opcode": "data_variable",
@@ -1144,7 +1221,9 @@ for vname in ["niveau", G, "record", "vivants", "vitesse", GENE, GENEB,
                      "sliderMin": 0, "sliderMax": 100, "isDiscrete": True})
 STATS_POS = [(G, -238, 118), ("record", -130, 118), (GENE, -5, 118), (GENEB, 110, 118),
              ("population", -238, 92), ("mutation", -130, 92),
-             ("vitesse", -5, 92), ("intervalle", 110, 92)]
+             ("vitesse", -5, 92), ("intervalle", 110, 92),
+             (FORCE, -238, 66), (GRAV, -140, 66), (BONUS, -60, 66),
+             (PENAL, 60, 66), (TOBS, 140, 66), ("survivants", -238, 40)]
 for vname, mx, my in STATS_POS:
     monitors.append({"id": vid(vname), "mode": "default", "opcode": "data_variable",
                      "params": {"VARIABLE": vname}, "sprite": None, "value": 0,
@@ -1202,7 +1281,8 @@ pop = {
     "blocks": POP.blocks, "comments": {}, "currentCostume": 0,
     "costumes": [costume("plus", f_pp, 23, 23),
                  costume("croix", f_pc, 18, 18),
-                 costume("arrivee", f_pa, 90, 23)], "sounds": [], "volume": 100,
+                 costume("arrivee", f_pa, 90, 23),
+                 costume("selection", f_ps, 100, 23)], "sounds": [], "volume": 100,
     "layerOrder": 10, "visible": False, "x": 0, "y": 40, "size": 100,
     "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
 }
