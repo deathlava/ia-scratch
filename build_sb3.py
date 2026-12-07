@@ -7,11 +7,11 @@ import json, hashlib, zipfile, os
 # ---------------------------------------------------------------- ids
 def vid(name): return "v_" + name
 def lid(name): return "l_" + name
-BCAST = {"tue": "bc_tue", "passe": "bc_passe", "demarrer": "bc_demarrer",
+BCAST = {"tue": "bc_tue", "demarrer": "bc_demarrer",
          "lancerJeu": "bc_lancerjeu", "voirStats": "bc_voirstats",
          "retourMenu": "bc_retourmenu", "options": "bc_options",
          "niveauUp": "bc_niveauup", "nouveauNiveau": "bc_nouveauniveau"}
-BC_NAME = {"tue": "tue", "passe": "pass\u00e9", "demarrer": "d\u00e9marrer",
+BC_NAME = {"tue": "tue", "demarrer": "d\u00e9marrer",
            "lancerJeu": "lancerJeu", "voirStats": "voirStats",
            "retourMenu": "retourMenu", "options": "options",
            "niveauUp": "niveauSup\u00e9rieur", "nouveauNiveau": "nouveau niveau"}
@@ -158,6 +158,9 @@ def comp_stmt(t, node, prev_id):
     elif tag == "sety":
         bid = add_block(t, "motion_sety")
         fill_input(t, bid, "Y", node[1])
+    elif tag == "setx":
+        bid = add_block(t, "motion_setx")
+        fill_input(t, bid, "X", node[1])
     elif tag == "changey":
         bid = add_block(t, "motion_changeyby")
         fill_input(t, bid, "DY", node[1])
@@ -296,28 +299,30 @@ ANNONCE = Target("Annonce")
 PLAT = Target("Plateforme")
 
 for n in ["g\u00e9n\u00e9ration", "record", "vitesse", "vivants", "indexClones",
-          "obstaclePresent", "obstacleX", "obXtmp", "obPtmp", "geneTmp", "i", "bestI", "bestFit",
+          "geneTmp", "i", "bestI", "bestFit",
           "population", "mutation", "intervalle", "slotIdx", "d\u00e9marr\u00e9",
-          "niveau", "pat", "tailleObstacle", "niveauFini", "jLoc2",
-          "g\u00e8ne du meilleur"]:
+          "niveau", "tailleObstacle", "niveauFini", "jLoc2", "xSpawn",
+          "g\u00e8ne du meilleur", "g\u00e8ne recul"]:
     STAGE.addvar(n)
-for n in ["genes", "fitness", "slotX", "slotVivant", "platX", "platY",
+for n in ["genes", "genesB", "fitness", "slotX", "slotVivant", "platX", "platY",
           "lvlType", "lvlD", "lvlHaut", "lvlTaille"]:
     STAGE.addlist(n)
 for n in ["platIdx", "hauteurPlat"]:
     STAGE.addvar(n)
-for n in ["vy", "monGene", "monIndex", "mesPoints", "auSol", "maTaille", "surPlat"]:
+for n in ["vy", "monGene", "monGene2", "monIndex", "mesPoints", "auSol", "maTaille",
+          "surPlat", "ptsTmp", "obDist", "recul"]:
     IA.addvar(n)
 for n in ["monSlot", "monY"]:
     PLAT.addvar(n)
 for n in ["estClone", "nuageV"]:
     NUAGE.addvar(n)
-for n in ["compt\u00e9", "monSlot", "iLoc", "jLoc", "maGen", "dTmp", "typeTmp",
-          "tailleTmp", "dPrec", "nbEv"]:
+for n in ["monSlot", "iLoc", "jLoc", "maGen", "typeTmp",
+          "tailleTmp", "nbEv"]:
     OBS.addvar(n)
 
 G = "g\u00e9n\u00e9ration"
 GENE = "g\u00e8ne du meilleur"
+GENEB = "g\u00e8ne recul"
 
 def clamp(var, lo, hi):
     return (
@@ -325,7 +330,7 @@ def clamp(var, lo, hi):
         ("if", ("cmp", ">", V(var), hi), ("set", var, hi)))
 
 MON_GAME = ["niveau", G, "record", "vivants", "vitesse"]
-MON_STATS = [G, "record", GENE, "population", "mutation", "vitesse", "intervalle"]
+MON_STATS = [G, "record", GENE, GENEB, "population", "mutation", "vitesse", "intervalle"]
 
 def show_mons(names):
     return [("showvar", n) for n in names]
@@ -343,8 +348,8 @@ flaghat(STAGE, 60, 20,
     ("set", "population", 20),
     ("set", "mutation", 20),
     ("set", "intervalle", 1.5),
-    ("set", GENE, 60),
-    ("set", "obstaclePresent", 0),
+    ("set", GENE, 30),
+    ("set", GENEB, 15),
     ("set", "d\u00e9marr\u00e9", 0),
     ("set", "tailleObstacle", 100),
     *hide_mons(MON_GAME + MON_STATS))
@@ -357,7 +362,8 @@ bcasthat(STAGE, "lancerJeu", 60, 320,
     ("set", "record", 0),
     ("set", "niveau", 1),
     ("set", "vitesse", 6),
-    ("set", GENE, 60),
+    ("set", GENE, 30),
+    ("set", GENEB, 15),
     ("set", "d\u00e9marr\u00e9", 1),
     ("backdrop", "Jeu"),
     *show_mons(MON_GAME),
@@ -396,29 +402,37 @@ bcasthat(STAGE, "retourMenu", 60, 830,
 # ---- Stage : boucle des generations (apres le menu)
 bcasthat(STAGE, "demarrer", 60, 620,
     ("deleteall", "genes"),
+    ("deleteall", "genesB"),
     ("deleteall", "fitness"),
     ("forever",
         ("deleteall", "genes"),
+        ("deleteall", "genesB"),
         ("deleteall", "fitness"),
         ("set", "indexClones", 0),
         ("repeat", V("population"),
             ("change", "indexClones", 1),
             ("set", "geneTmp", ("op", "+", V(GENE),
                 ("rand", ("op", "*", V("mutation"), -1), V("mutation")))),
-            ("if", ("cmp", "<", V("geneTmp"), 15),
-                ("set", "geneTmp", 15)),
+            ("if", ("cmp", "<", V("geneTmp"), 10),
+                ("set", "geneTmp", 10)),
+            ("if", ("cmp", ">", V("geneTmp"), 80),
+                ("set", "geneTmp", 80)),
             ("addlist", "genes", V("geneTmp")),
+            ("set", "geneTmp", ("op", "+", V(GENEB),
+                ("rand", ("op", "*", V("mutation"), -1), V("mutation")))),
+            ("if", ("cmp", "<", V("geneTmp"), 0),
+                ("set", "geneTmp", 0)),
+            ("if", ("cmp", ">", V("geneTmp"), 35),
+                ("set", "geneTmp", 35)),
+            ("addlist", "genesB", V("geneTmp")),
             ("addlist", "fitness", 0),
             ("cloneof", "IA")),
         ("set", "vivants", V("population")),
-        ("set", "niveauFini", 0),
         ("broadcast", "nouveauNiveau"),
         ("resettimer",),
         ("waituntil", ("or",
             ("cmp", "=", V("vivants"), 0),
-            ("or",
-                ("cmp", "=", V("niveauFini"), 1),
-                ("cmp", ">", ("timer",), 30)))),
+            ("cmp", ">", ("timer",), 30))),
         ("broadcast", "tue"),
         ("waituntil", ("cmp", "=", V("vivants"), 0)),
         ("set", "i", 1),
@@ -432,6 +446,7 @@ bcasthat(STAGE, "demarrer", 60, 620,
         ("if", ("cmp", ">", V("bestFit"), V("record")),
             ("set", "record", V("bestFit"))),
         ("set", GENE, ("item", "genes", V("bestI"))),
+        ("set", GENEB, ("item", "genesB", V("bestI"))),
         ("change", G, 1),
         ("change", "vitesse", 0.2),
         ("if", ("cmp", ">", V("bestFit"), ("op", "+", 1, V("niveau"))),
@@ -469,17 +484,49 @@ def sur_slot(n):
                     ("cmp", ">", ("op", "-", ("ypos",), ("op", "+", ("item", "platY", n), 22)), -8))))),
         ("set", "surPlat", 1))
 
-# ---- IA : vie d'un clone
+# ---- IA : obstacle le plus proche DEVANT moi (scan deroule des 6 slots)
+def scan_devant(n):
+    return ("if", ("and",
+        ("cmp", "=", ("item", "slotVivant", n), 1),
+        ("cmp", ">", ("item", "slotX", n), ("op", "-", ("xpos",), 12))),
+        ("if", ("cmp", "<",
+            ("op", "-", ("item", "slotX", n), ("xpos",)), V("obDist")),
+            ("set", "obDist", ("op", "-", ("item", "slotX", n), ("xpos",)))))
+
+# ---- IA : obstacle deja franchi (compte les obstacles derriere moi)
+def compte_slot(n):
+    return ("if", ("and",
+        ("cmp", "=", ("item", "slotVivant", n), 1),
+        ("cmp", "<", ("item", "slotX", n), ("op", "-", ("xpos",), 12))),
+        ("change", "ptsTmp", 1))
+
+# ---- IA : vie d'un clone (LES BOTS BOUGENT EUX-MEMES)
 # le clone recopie lui-meme indexClones (global) : la boucle de la scene rend la
 # main apres chaque iteration, donc la valeur lue est bien celle de sa creation
+# 2 genes appris : gène du meilleur = distance de saut,
+#                  gène recul = il recule a gauche pour prendre de l'elan
+def decision_bot():
+    return ("ifelse", ("cmp", "<", V("obDist"), V("monGene")),
+        [("ifelse", ("and",
+             ("cmp", "<", V("obDist"), V("monGene2")),
+             ("cmp", "<", V("recul"), 40)),
+            [("changex", ("op", "*", ("op", "/", V("vitesse"), 3), -1)),
+             ("change", "recul", 1)],
+            [("set", "recul", 0),
+             ("set", "vy", 14),
+             ("set", "auSol", 0)])],
+        [("changex", ("op", "/", V("vitesse"), 3))])
+
 clonehat(IA, 60, 20,
     ("set", "monIndex", V("indexClones")),
     ("set", "monGene", ("item", "genes", V("monIndex"))),
+    ("set", "monGene2", ("item", "genesB", V("monIndex"))),
     ("show",),
-    ("goto", ("op", "+", -150, ("rand", 0, 40)), -65),
+    ("goto", ("op", "+", -225, ("rand", 0, 15)), -65),
     ("set", "vy", 0),
     ("set", "mesPoints", 0),
     ("set", "auSol", 1),
+    ("set", "recul", 0),
     ("forever",
         ("if", ("cmp", "=", V("auSol"), 0),
             ("changey", V("vy")),
@@ -492,25 +539,29 @@ clonehat(IA, 60, 20,
             atterri_slot(1), atterri_slot(2), atterri_slot(3),
             atterri_slot(4), atterri_slot(5), atterri_slot(6)),
         ("if", ("and", ("cmp", "=", V("auSol"), 1), ("cmp", ">", ("ypos",), -30)),
-            ("changex", ("op", "*", V("vitesse"), -1)),
             ("set", "surPlat", 0),
             sur_slot(1), sur_slot(2), sur_slot(3),
             sur_slot(4), sur_slot(5), sur_slot(6),
             ("if", ("cmp", "=", V("surPlat"), 0),
                 ("set", "auSol", 0))),
-        ("if", ("cmp", "<", ("xpos",), -240),
-            ("replace", "fitness", V("monIndex"), V("mesPoints")),
+        ("if", ("cmp", "=", V("auSol"), 1),
+            ("set", "obDist", 9999),
+            scan_devant(1), scan_devant(2), scan_devant(3),
+            scan_devant(4), scan_devant(5), scan_devant(6),
+            decision_bot()),
+        ("if", ("cmp", "=", V("auSol"), 0),
+            ("changex", ("op", "/", V("vitesse"), 3))),
+        ("if", ("cmp", "<", ("xpos",), -235),
+            ("setx", -235)),
+        ("set", "ptsTmp", 0),
+        compte_slot(1), compte_slot(2), compte_slot(3),
+        compte_slot(4), compte_slot(5), compte_slot(6),
+        ("set", "mesPoints", V("ptsTmp")),
+        ("if", ("cmp", ">", ("xpos",), 225),
+            ("replace", "fitness", V("monIndex"), ("op", "+", V("mesPoints"), 20)),
             ("change", "vivants", -1),
             ("hide",),
             ("deleteclone",)),
-        ("if", ("cmp", "=", V("auSol"), 1),
-            ("if", ("and",
-                ("cmp", "=", V("obstaclePresent"), 1),
-                ("and",
-                    ("cmp", "<", ("op", "-", V("obstacleX"), ("xpos",)), V("monGene")),
-                    ("cmp", ">", ("op", "-", V("obstacleX"), ("xpos",)), -20))),
-                ("set", "vy", 14),
-                ("set", "auSol", 0))),
         ("if", ("touching", "Obstacle"),
             ("replace", "fitness", V("monIndex"), V("mesPoints")),
             ("change", "vivants", -1),
@@ -525,9 +576,6 @@ bcasthat(IA, "tue", 460, 20,
         ("change", "vivants", -1),
         ("deleteclone",)))
 
-# ---- IA : un obstacle passe
-bcasthat(IA, "passe", 460, 200,
-    ("change", "mesPoints", 1))
 
 # ---- Boutons : visibilite (init au drapeau, puis selon l'ecran) + clic
 # les boutons n'apparaissent qu'apres le drapeau vert : ainsi les boucles du jeu
@@ -620,37 +668,45 @@ def cherche_plat():
                 [("set", "platIdx", V("jLoc2"))],
                 [("change", "jLoc2", 1)])))
 
-# ---- Obstacle : PARCOURS FIXE de la generation (niveau auto-genere)
-# a chaque generation, un parcours est tire au hasard UNE FOIS (type, distance,
-# taille, hauteur de plateforme), puis deroule tel quel : tous les bots courent
-# le meme niveau, et un nouveau niveau est genere quand tous sont morts ou que
-# le dernier a rejoint la fin
-bcasthat(OBS, "nouveauNiveau", 60, 20,
-    ("set", "maGen", V(G)),
-    ("deleteall", "lvlType"),
-    ("deleteall", "lvlD"),
-    ("deleteall", "lvlHaut"),
-    ("deleteall", "lvlTaille"),
-    ("set", "dTmp", 0),
-    ("set", "nbEv", 6),
-    ("change", "nbEv", V("niveau")),
-    ("if", ("cmp", ">", V("nbEv"), 14),
-        ("set", "nbEv", 14)),
-    ("repeat", V("nbEv"),
-        ("change", "dTmp", ("op", "*", V("intervalle"), ("rand", 100, 180))),
+# ---- Obstacle : NIVEAU STATIQUE de la generation (auto-genere UNE fois)
+# tout le niveau est pose d'un coup : obstacles et plateformes IMMOBILES a des
+# positions fixes. Ce sont les IA qui se deplacent elles-memes (droite/gauche/
+# saut). Un nouveau niveau est genere quand tous les bots sont morts ou que le
+# dernier a franchi la ligne d'arrivee
+def etape_niveau():
+    return (
+        ("set", "xSpawn", ("op", "+", -200,
+            ("op", "+", ("op", "*",
+                ("op", "/", 400, ("op", "+", V("nbEv"), 1)), V("iLoc")),
+                ("rand", -18, 18)))),
         ("set", "typeTmp", ("rand", 1, 4)),
         ("if", ("and", ("cmp", "<", V("typeTmp"), 4), ("cmp", "=", V("niveau"), 1)),
             ("set", "typeTmp", 1)),
         ("if", ("and", ("cmp", "=", V("typeTmp"), 3), ("cmp", "<", V("niveau"), 3)),
             ("set", "typeTmp", 1)),
         ("addlist", "lvlType", V("typeTmp")),
-        ("addlist", "lvlD", V("dTmp")),
+        ("addlist", "lvlD", V("xSpawn")),
         ("addlist", "lvlHaut", ("rand", -20, 10)),
         ("set", "tailleTmp", 100),
         ("if", ("cmp", "=", V("typeTmp"), 3),
             ("set", "tailleTmp", 130)),
-        ("addlist", "lvlTaille", V("tailleTmp"))),
-    ("set", "dPrec", 0),
+        ("addlist", "lvlTaille", V("tailleTmp")))
+
+bcasthat(OBS, "nouveauNiveau", 60, 20,
+    ("set", "maGen", V(G)),
+    ("deleteall", "lvlType"),
+    ("deleteall", "lvlD"),
+    ("deleteall", "lvlHaut"),
+    ("deleteall", "lvlTaille"),
+    ("set", "nbEv", 4),
+    ("change", "nbEv", V("niveau")),
+    ("if", ("cmp", ">", V("nbEv"), 8),
+        ("set", "nbEv", 8)),
+    ("set", "iLoc", 0),
+    ("repeatuntil", ("cmp", ">", V("iLoc"), V("nbEv")),
+        ("change", "iLoc", 1),
+        ("if", ("not", ("cmp", ">", V("iLoc"), V("nbEv"))),
+            *etape_niveau())),
     ("set", "iLoc", 0),
     ("repeatuntil", ("or",
         ("cmp", ">", V("iLoc"), V("nbEv")),
@@ -659,10 +715,7 @@ bcasthat(OBS, "nouveauNiveau", 60, 20,
             ("cmp", "<", V(G), V("maGen")))),
         ("change", "iLoc", 1),
         ("if", ("not", ("cmp", ">", V("iLoc"), V("nbEv"))),
-            ("wait", ("op", "/",
-                ("op", "-", ("item", "lvlD", V("iLoc")), V("dPrec")),
-                ("op", "*", V("vitesse"), 60))),
-            ("set", "dPrec", ("item", "lvlD", V("iLoc"))),
+            ("set", "xSpawn", ("item", "lvlD", V("iLoc"))),
             ("if", ("cmp", "=", ("item", "lvlType", V("iLoc")), 4),
                 *cherche_plat(),
                 ("if", ("cmp", ">", V("platIdx"), 0),
@@ -673,61 +726,25 @@ bcasthat(OBS, "nouveauNiveau", 60, 20,
                 ("if", ("cmp", ">", V("slotIdx"), 0),
                     ("replace", "slotVivant", V("slotIdx"), 1),
                     ("set", "tailleObstacle", ("item", "lvlTaille", V("iLoc"))),
-                    ("cloneof", "_myself_")),
-                ("if", ("cmp", "=", ("item", "lvlType", V("iLoc")), 2),
-                    ("wait", 0.25),
-                    *cherche_slot(),
-                    ("if", ("cmp", ">", V("slotIdx"), 0),
-                        ("replace", "slotVivant", V("slotIdx"), 1),
-                        ("set", "tailleObstacle", 100),
-                        ("cloneof", "_myself_")))))),
-    ("if", ("and",
-        ("cmp", "=", V("d\u00e9marr\u00e9"), 1),
-        ("cmp", "=", V(G), V("maGen"))),
-        ("wait", 6),
-        ("broadcast", "tue"),
-        ("wait", 1),
-        ("set", "niveauFini", 1)))
+                    ("cloneof", "_myself_"))))),
+    ("if", ("or",
+        ("cmp", "=", V("d\u00e9marr\u00e9"), 0),
+        ("cmp", "<", V(G), V("maGen"))),
+        ("broadcast", "tue")))
 
-# ---- Obstacle : obstacle le plus proche devant les IA (positions reelles, chaque image)
-# scan des 6 slots DEROULE (pas de boucle : chaque bloc d'une passe s'execute sans
-# rendre la main) puis publication atomique de obstacleX/obstaclePresent : les IA
-# lisent toujours un couple coherent et frais (1 image de fraicheur max)
-def scan_slot(n):
-    return ("if", ("cmp", "=", ("item", "slotVivant", n), 1),
-            ("if", ("and",
-                ("cmp", ">", ("item", "slotX", n), -200),
-                ("cmp", "<", ("item", "slotX", n), V("obXtmp"))),
-                ("set", "obXtmp", ("item", "slotX", n)),
-                ("set", "obPtmp", 1)))
-flaghat(OBS, 60, 480,
-    ("forever",
-        ("set", "obXtmp", 1000),
-        ("set", "obPtmp", 0),
-        scan_slot(1), scan_slot(2), scan_slot(3),
-        scan_slot(4), scan_slot(5), scan_slot(6),
-        ("set", "obstacleX", V("obXtmp")),
-        ("set", "obstaclePresent", V("obPtmp"))))
-
-# ---- Obstacle : vie d'un clone
+# ---- Obstacle : vie d'un clone (IMMOBILE : pose une fois a sa place fixe)
+# publie sa position dans slotX une seule fois ; libere son slot uniquement
+# quand le broadcast tue arrête la generation
 clonehat(OBS, 60, 900,
-    ("set", "compt\u00e9", 0),
     ("set", "monSlot", V("slotIdx")),
     ("set", "maTaille", V("tailleObstacle")),
-    ("if", ("cmp", ">", V("monSlot"), 0),
-        ("goto", 260, ("op", "+", -80, ("op", "/", ("op", "*", 30, V("maTaille")), 100))),
-        ("setsize", V("maTaille")),
-        ("show",),
-        ("repeatuntil", ("cmp", "<", ("xpos",), -260),
-            ("changex", ("op", "*", V("vitesse"), -1)),
-            ("replace", "slotX", V("monSlot"), ("xpos",)),
-            ("if", ("and",
-                ("cmp", "=", V("compt\u00e9"), 0),
-                ("cmp", "<", ("xpos",), -175)),
-                ("set", "compt\u00e9", 1),
-                ("broadcast", "passe"))),
-    ) + libere_slot(),
-    ("deleteclone",))
+    ("ifelse", ("cmp", ">", V("monSlot"), 0),
+        [("goto", V("xSpawn"), ("op", "+", -80,
+            ("op", "/", ("op", "*", 30, V("maTaille")), 100))),
+         ("setsize", V("maTaille")),
+         ("show",),
+         ("replace", "slotX", V("monSlot"), V("xSpawn"))],
+        [("deleteclone",)]))
 
 # ---- Obstacle : fin forcee (timeout de generation)
 # garde-fou : l'original (monSlot = 0) ne fait rien
@@ -753,14 +770,11 @@ clonehat(PLAT, 60, 700,
     ("set", "monSlot", V("platIdx")),
     ("set", "monY", V("hauteurPlat")),
     ("if", ("cmp", ">", V("monSlot"), 0),
-        ("goto", 300, V("monY")),
+        ("goto", V("xSpawn"), V("monY")),
         ("show",),
-        ("repeatuntil", ("cmp", "<", ("xpos",), -280),
-            ("changex", ("op", "*", V("vitesse"), -1)),
-            ("replace", "platX", V("monSlot"), ("xpos",)),
-            ("replace", "platY", V("monSlot"), ("ypos",))),
-        ("replace", "platX", V("monSlot"), 9999),
-        ("deleteclone",)))
+        ("replace", "platX", V("monSlot"), V("xSpawn")),
+        ("replace", "platY", V("monSlot"), V("monY"))),
+    ("deleteclone",))
 
 bcasthat(PLAT, "tue", 460, 100,
     ("if", ("cmp", ">", V("monSlot"), 0),
@@ -815,7 +829,7 @@ MENU_BG = svg(480, 360,
     '<text x="240" y="158" font-family="sans-serif" font-size="14" fill="#c9d4ff" '
     'text-anchor="middle">Des robots tr\u00e8s cons au d\u00e9part qui deviennent des champions</text>'
     '<text x="240" y="178" font-family="sans-serif" font-size="13" fill="#8f9bd0" '
-    'text-anchor="middle">platformeur infini \u2022 niveaux g\u00e9n\u00e9r\u00e9s tout seuls</text>'
+    'text-anchor="middle">obstacles immobiles \u2022 les robots courent, reculent et sautent tout seuls</text>'
     '<text x="240" y="330" font-family="sans-serif" font-size="13" fill="#8f9bd0" '
     'text-anchor="middle">Astuce : Maj + drapeau vert = mode turbo (\u00e9volution 5\u00d7 plus rapide)</text>'
     '<text x="240" y="255" font-family="sans-serif" font-size="13" font-weight="bold" '
@@ -854,7 +868,7 @@ STATS_BG = svg(480, 360,
     '<text x="240" y="48" font-family="sans-serif" font-size="26" font-weight="bold" '
     'fill="#ffffff" text-anchor="middle">\U0001F4CA STATISTIQUES DE L&apos;\u00c9VOLUTION</text>'
     '<text x="240" y="300" font-family="sans-serif" font-size="13" fill="#8f9bd0" '
-    'text-anchor="middle">g\u00e8ne du meilleur = distance de saut apprise par la meilleure IA</text>'
+    'text-anchor="middle">2 g\u00e8nes appris : distance de saut + recul de prise d&apos;\u00e9lan</text>'
     '<text x="240" y="335" font-family="sans-serif" font-size="14" font-weight="bold" fill="#ffe08a" '
     'text-anchor="middle">\u25c0 Clique sur MENU pour revenir</text>')
 
@@ -991,9 +1005,10 @@ plat = {
 monitors = []
 MON_POS = {"niveau": (-238, 130), G: (-238, 102), "record": (-238, 74),
            "vivants": (-238, 46), "vitesse": (-238, 18), GENE: (-238, -10),
+           GENEB: (-238, -122),
            "population": (-238, -38), "mutation": (-238, -66),
            "intervalle": (-238, -94)}
-for vname in ["niveau", G, "record", "vivants", "vitesse", GENE,
+for vname in ["niveau", G, "record", "vivants", "vitesse", GENE, GENEB,
               "population", "mutation", "intervalle"]:
     mx, my = MON_POS[vname]
     monitors.append({"id": vid(vname), "mode": "default", "opcode": "data_variable",
