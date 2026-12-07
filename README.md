@@ -34,6 +34,12 @@ hauteurs variées — aucun niveau ne ressemble au précédent.
 s'écrasent et s'étirent (squash & stretch) quand ils sautent et retombent, et les
 boutons du menu **grossissent quand la souris passe dessus**.
 
+🎨 **Graphismes soignés** : tout est redessiné à la main en SVG — dégradés, halos
+lumineux, éclats et vignettage — menu grand décor d'hôtel infernal (lune rouge à
+halo, enseigne néon, fenêtres dorées, braises volantes), fond de jeu avec tours,
+brumes et fissures de lave irrégulières, îles flottantes à cristaux, pièces d'or
+étoilées, boutons et bannières « art déco » dorés.
+
 ## ▶️ Comment ouvrir le jeu
 
 1. Va sur [scratch.mit.edu](https://scratch.mit.edu/projects/editor/)
