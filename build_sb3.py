@@ -321,7 +321,7 @@ for n in ["g\u00e9n\u00e9ration", "record", "vitesse", "vivants", "indexClones",
           "ecranStats", "graphI", "graphX", "graphY", "apprentissage",
           "force saut", "gravit\u00e9", "bonus arriv\u00e9e", "p\u00e9nalit\u00e9", "taille obs",
           "nbSurv", "worstFit", "worstI", "survivants", "typeObstacle",
-          "cameraX", "leaderX", "nbTotal", "yObstacle",
+          "cameraX", "leaderX", "nbTotal", "yObstacle", "temps",
           "g\u00e8ne du meilleur", "g\u00e8ne recul", "g\u00e8ne marche"]:
     STAGE.addvar(n)
 for n in ["genes", "genesB", "genesC", "fitness", "slotX", "slotVivant", "platX", "platY",
@@ -361,7 +361,7 @@ def clamp(var, lo, hi):
         ("if", ("cmp", "<", V(var), lo), ("set", var, lo)),
         ("if", ("cmp", ">", V(var), hi), ("set", var, hi)))
 
-MON_GAME = ["niveau", G, "record", "vivants", "vitesse", "apprentissage"]
+MON_GAME = ["niveau", G, "record", "vivants", "vitesse", "apprentissage", "temps"]
 MON_STATS = [G, "record", GENE, GENEB, GENEC, "population", "mutation", "vitesse", "intervalle",
              FORCE, GRAV, BONUS, PENAL, TOBS, "survivants"]
 
@@ -390,6 +390,7 @@ flaghat(STAGE, 60, 20,
     ("set", PENAL, 1),
     ("set", TOBS, 100),
     ("set", "d\u00e9marr\u00e9", 0),
+    ("set", "temps", 60),
     ("set", "tailleObstacle", 100),
     ("set", "ecranStats", 0),
     ("set", "cameraX", 0),
@@ -403,13 +404,19 @@ flaghat(STAGE, 60, 20,
 
 # ---- Plateforme : CAMERA qui suit le bot de tete (monde de 4600 px de large)
 # (sur un sprite : le stopother de la scene ne doit pas la tuer)
+# + compte a rebours de la generation (temps imparti : 60 s) : ce thread n'est
+# jamais arrete par le stopother du Stage, contrairement aux scripts du Stage
 flaghat(PLAT, 60, 900,
     ("forever",
         ("set", "cameraX", ("op", "-", V("leaderX"), 160)),
         ("if", ("cmp", "<", V("cameraX"), 0),
             ("set", "cameraX", 0)),
         ("if", ("cmp", ">", V("cameraX"), 4200),
-            ("set", "cameraX", 4200))))
+            ("set", "cameraX", 4200)),
+        ("if", ("cmp", "=", V("d\u00e9marr\u00e9"), 1),
+            ("set", "temps", ("op", "-", 60, ("timer",))),
+            ("if", ("cmp", "<", V("temps"), 0),
+                ("set", "temps", 0)))))
 
 # ---- Stage : bouton JOUER -> demarrage immediat avec les reglages actuels
 bcasthat(STAGE, "lancerJeu", 60, 320,
@@ -764,9 +771,15 @@ clonehat(IA, 60, 20,
 
 # ---- IA : fin forcee (timeout de generation)
 # garde-fou : les sprites originaux (monIndex = 0) ne touchent a rien
+# temps imparti ecoule : fitness = points + progression vers l'arrivee
+# (monX/500, plafonne a ~+9) : les bots les plus proches de la fin sont sautes
+# en priorite, et ceux qui ont fini gardent leur bonus d'arrivee (10 a 50)
 bcasthat(IA, "tue", 460, 20,
     ("if", ("cmp", ">", V("monIndex"), 0),
-        ("replace", "fitness", V("monIndex"), V("mesPoints")),
+        ("replace", "fitness", V("monIndex"),
+            ("op", "+", V("mesPoints"), ("op", "/", V("monX"), 500))),
+        ("if", ("cmp", "<", ("item", "fitness", V("monIndex")), 0),
+            ("replace", "fitness", V("monIndex"), 0)),
         ("change", "vivants", -1),
         ("deleteclone",)))
 
@@ -1433,12 +1446,12 @@ plat = {
 }
 
 monitors = []
-MON_POS = {"niveau": (-238, 130), G: (-238, 102), "record": (-238, 74),
+MON_POS = {"temps": (-238, 158), "niveau": (-238, 130), G: (-238, 102), "record": (-238, 74),
            "vivants": (-238, 46), "vitesse": (-238, 18), "apprentissage": (-238, -10),
            GENE: (-238, -38), GENEB: (-238, -122), GENEC: (-238, -150),
            "population": (-238, -66), "mutation": (-238, -94),
            "intervalle": (-238, -122)}
-for vname in ["niveau", G, "record", "vivants", "vitesse", "apprentissage", GENE, GENEB, GENEC,
+for vname in ["niveau", G, "record", "vivants", "vitesse", "apprentissage", "temps", GENE, GENEB, GENEC,
               "population", "mutation", "intervalle"]:
     mx, my = MON_POS[vname]
     monitors.append({"id": vid(vname), "mode": "default", "opcode": "data_variable",

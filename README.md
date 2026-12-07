@@ -86,6 +86,11 @@ niveau augmente avec une bannière **⭐ NIVEAU SUPÉRIEUR !**, et :
   obstacles, et les **murs insautables** sont toujours accompagnés d'un **escalier d'îles**
   (2 plateformes à −90 puis +70 px, hauteurs 30 / 40) pour les contourner par les toits
 
+⏱️ **Temps imparti : chaque génération dure 60 secondes** (le chrono s'affiche en haut
+à gauche). Quand le temps est écoulé, les bots encore vivants ne meurent pas pour rien :
+leur récompense compte **leur progression vers l'arrivée** — donc **les plus proches de la
+fin (et ceux qui ont déjà fini, avec leur bonus) sont sauvés en priorité** à la sélection.
+
 Chaque niveau est **tiré au hasard une seule fois au début de la génération, AVANT que
 les bots n'apparaissent** (le niveau est entièrement construit, puis seulement les IA
 sont créées) : type d'obstacle, position fixe de chaque événement (répartis sur tout le
