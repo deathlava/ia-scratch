@@ -580,9 +580,9 @@ def atterri_plat(n):
         ("cmp", "<", ("item", "platX", n), 9000),
         ("cmp", ">", ("xpos",), ("op", "-", ("item", "platX", n), 45)),
         ("cmp", "<", ("xpos",), ("op", "+", ("item", "platX", n), 45)),
-        ("cmp", "<", ("ypos",), ("op", "+", ("item", "platY", n), 30)),
-        ("cmp", ">", ("ypos",), ("op", "+", ("item", "platY", n), 8))),
-        ("sety", ("op", "+", ("item", "platY", n), 22)),
+        ("cmp", "<", ("ypos",), ("op", "+", ("item", "platY", n), 14)),
+        ("cmp", ">", ("ypos",), ("op", "-", ("item", "platY", n), 12))),
+        ("sety", ("op", "+", ("item", "platY", n), 5)),
         ("set", "vy", 0),
         ("set", "auSol", 1))
 
