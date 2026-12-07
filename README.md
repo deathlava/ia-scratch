@@ -1,7 +1,7 @@
 # 🤖 L'IA qui apprend à sauter — style Code BH
 
-Un projet **Scratch** (fait maison, sans extension) où **20 petites IA** apprennent
-toutes seules, par **générations successives**, à sauter par-dessus des obstacles —
+Un projet **Scratch** (fait maison, sans extension) où une population d'**IA** apprend
+toute seule, par **générations successives**, à sauter par-dessus des obstacles —
 comme dans les vidéos de [Code BH](https://www.youtube.com/@codebh).
 
 ## ▶️ Comment ouvrir le jeu
@@ -9,34 +9,49 @@ comme dans les vidéos de [Code BH](https://www.youtube.com/@codebh).
 1. Va sur [scratch.mit.edu](https://scratch.mit.edu/projects/editor/)
 2. **Fichier → Charger depuis votre ordinateur**
 3. Choisis le fichier `ia_apprend_jouer_code_bh.sb3`
-4. Clique sur **⹄ (drapeau vert)** et regarde l'évolution !
+4. Clique sur **🟩 (drapeau vert)** : le **menu** s'ouvre, réponds (ou laisse vide), et l'évolution démarre !
+
+💡 **Astuce évolution rapide** : maintiens **Maj (Shift)** en cliquant sur le drapeau vert → mode turbo, les générations défilent beaucoup plus vite.
+
+## ⚙️ Le menu (contraintes)
+
+Au lancement, le jeu demande 4 réglages (appuie sur Entrée pour garder la valeur par défaut) :
+
+| Réglage | Rôle | Limites |
+|---|---|---|
+| **Population d'IA** | nombre d'IA testées par génération | 5 à 50 (défaut 20) |
+| **Mutation ±** | amplitude du hasard autour du meilleur gène | 2 à 40 (défaut 20) |
+| **Vitesse de départ** | vitesse des obstacles | 4 à 10 (défaut 6) |
+| **Intervalle des vagues** | secondes entre deux obstacles (point décimal : 1.5) | 1 à 3 (défaut 1.5) |
+
+## 📊 Les stats à l'écran
+
+- **génération** : numéro de la génération en cours
+- **record** : meilleur score jamais atteint (obstacles passés par une IA)
+- **vivants** : IA encore en vie dans la génération
+- **gène du meilleur** : la distance de saut de la meilleure IA — c'est LE chiffre à regarder : quand il se stabilise (~90–120), l'IA a « compris »
+- **vitesse** : vitesse actuelle des obstacles (+0,2 par génération)
+- **population / mutation / intervalle** : tes réglages du menu
 
 ## 🧠 Comment ça marche (l'IA)
 
 Chaque IA possède un **gène** : la distance à laquelle elle décide de sauter
-quand il reste `gène` pixels avant l'obstacle.
+quand il reste `gène` pixels avant l'obstacle le plus proche.
 
-- **Génération 1** : 20 IA avec des gènes **totalement aléatoires** → la plupart meurent bêtement.
+- **Génération 1** : toutes les IA ont des gènes **aléatoires** → la plupart meurent bêtement.
 - À chaque mort, l'IA enregistre son **score** (nombre d'obstacles passés).
 - Quand toutes sont mortes : le programme prend le **meilleur gène**, et crée
-  20 nouvelles IA = `meilleur gène + nombre aléatoire entre -20 et +20` (**mutation**).
+  une nouvelle population = `meilleur gène ± mutation` (**sélection naturelle + mutation**).
 - La **vitesse augmente** à chaque génération → l'IA doit continuer à s'adapter.
 
-Au bout de quelques générations, on voit clairement la sélection naturelle :
-les sauts ratés disparaissent, la population synchronise son saut. 📈
-
-## 🎛️ Sur l'écran
-
-- **génération** : numéro de la génération en cours
-- **record** : meilleur score jamais atteint (obstacles passés)
-- **vivants** : IA encore en vie dans la génération
-- **vitesse** : vitesse des obstacles (augmente toute seule)
+Au bout de quelques générations (passe en turbo !), le « gène du meilleur » se stabilise
+et toute la population saute en rythme. 📈
 
 ## 🔧 Pour bidouiller (ouvre les blocs !)
 
-- `Stage` : la boucle des générations (taille de la population = 20, mutation = ±20)
+- `Stage` : le menu (questions + limites) et la boucle des générations
 - `IA` : la physique (gravité `-1`, force du saut `14`) et la décision de saut
-- `Obstacle` : le spawner (une vague toutes les 1,5 s → jusqu'à 2 obstacles à l'écran) et le calcul de l'obstacle le plus proche devant les IA
+- `Obstacle` : le spawner à **slots** (6 obstacles maximum à l'écran, positions réelles transmises image par image — aucune prédiction), une vague toutes les `intervalle` secondes
 
-Ideas : change la population à 50, la mutation à ±40 (évolution plus chaotique),
+Idées : population 50 + mutation 5 (évolution fine et rapide), mutation 40 (chaos total),
 ou ajoute des obstacles de deux hauteurs différentes pour une IA à 2 gènes.

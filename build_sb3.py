@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Genere un projet Scratch 3 (.sb3) : simulation d'IA genetique qui apprend a sauter
-par-dessus des obstacles, dans le style des videos de Code BH."""
+par-dessus des obstacles, dans le style des videos de Code BH.
+Menu de reglages (population, mutation, vitesse, intervalle des vagues) + stats."""
 import json, hashlib, zipfile, os
 
 # ---------------------------------------------------------------- ids
 def vid(name): return "v_" + name
 def lid(name): return "l_" + name
-BCAST = {"tue": "bc_tue", "passe": "bc_passe"}
-BC_NAME = {"tue": "tue", "passe": "pass\u00e9"}
+BCAST = {"tue": "bc_tue", "passe": "bc_passe", "demarrer": "bc_demarrer"}
+BC_NAME = {"tue": "tue", "passe": "pass\u00e9", "demarrer": "d\u00e9marrer"}
 
 # ---------------------------------------------------------------- compiler
 _idc = [0]
@@ -22,8 +23,8 @@ class Target:
         self.name = name
         self.is_stage = is_stage
         self.blocks = {}
-        self.vars = {}    # name -> default value
-        self.lists = {}   # name -> []
+        self.vars = {}
+        self.lists = {}
         self.script_y = [10]
 
     def addvar(self, name, default=0):
@@ -31,10 +32,6 @@ class Target:
 
     def addlist(self, name):
         self.lists[name] = []
-
-    def next_y(self):
-        self.script_y[0] += 400
-        return self.script_y[0]
 
 def add_block(t, opcode, parent=None, shadow=False, topLevel=False, x=None, y=None, fields=None):
     i = nid()
@@ -49,7 +46,6 @@ def num_shadow(t, owner):
     return add_block(t, "math_number", parent=owner, shadow=True, fields={"NUM": ["0"]})
 
 def comp_rep(t, node, owner):
-    """Compile un reporter -> (block_id, is_boolean)"""
     tag = node[0]
     if tag == "n":
         return ("lit", node[1])
@@ -111,10 +107,11 @@ def comp_rep(t, node, owner):
         return (add_block(t, "motion_yposition", parent=owner), False)
     if tag == "timer":
         return (add_block(t, "sensing_timer", parent=owner), False)
+    if tag == "answer":
+        return (add_block(t, "sensing_answer", parent=owner), False)
     raise ValueError("reporter inconnu: %r" % (node,))
 
 def fill_input(t, owner, iname, node):
-    """Remplit un input numerique/texte avec litteral, block ou block+ombre."""
     if isinstance(node, (int, float)) and not isinstance(node, bool):
         t.blocks[owner]["inputs"][iname] = [1, [4, str(node)]]
     elif isinstance(node, str):
@@ -169,6 +166,9 @@ def comp_stmt(t, node, prev_id):
         bid = add_block(t, "control_delete_this_clone")
     elif tag == "resettimer":
         bid = add_block(t, "sensing_resettimer")
+    elif tag == "ask":
+        bid = add_block(t, "sensing_askandwait")
+        fill_input(t, bid, "QUESTION", node[1])
     elif tag == "cloneof":
         bid = add_block(t, "control_create_clone_of")
         menu = add_block(t, "control_create_clone_of_menu", parent=bid, shadow=True,
@@ -259,39 +259,69 @@ IA = Target("IA")
 OBS = Target("Obstacle")
 
 for n in ["g\u00e9n\u00e9ration", "record", "vitesse", "vivants", "indexClones",
-          "obstaclePresent", "obstacleX", "geneTmp", "i", "maxFit", "bestI",
-          "meilleurGene", "dernierT0", "xVague"]:
+          "obstaclePresent", "obstacleX", "geneTmp", "i", "bestI", "bestFit",
+          "population", "mutation", "intervalle", "slotIdx", "d\u00e9marr\u00e9",
+          "g\u00e8ne du meilleur"]:
     STAGE.addvar(n)
-for n in ["genes", "fitness", "vagues"]:
+for n in ["genes", "fitness", "slotX", "slotVivant"]:
     STAGE.addlist(n)
 for n in ["vy", "monGene", "monIndex", "mesPoints", "auSol"]:
     IA.addvar(n)
-for n in ["compt\u00e9", "monT0", "iLoc"]:
+for n in ["compt\u00e9", "monSlot", "iLoc", "jLoc"]:
     OBS.addvar(n)
 
 G = "g\u00e9n\u00e9ration"
+GENE = "g\u00e8ne du meilleur"
 
-# ---- Stage : boucle des generations
+def clamp(var, lo, hi):
+    return (
+        ("if", ("cmp", "<", V(var), lo), ("set", var, lo)),
+        ("if", ("cmp", ">", V(var), hi), ("set", var, hi)))
+
+# ---- Stage : menu des contraintes (demander, puis limiter les valeurs)
 flaghat(STAGE, 60, 20,
     ("set", G, 1),
     ("set", "record", 0),
     ("set", "vitesse", 6),
+    ("set", "population", 20),
+    ("set", "mutation", 20),
+    ("set", "intervalle", 1.5),
+    ("set", GENE, 60),
     ("set", "obstaclePresent", 0),
+    ("set", "d\u00e9marr\u00e9", 0),
+    ("ask", "\U0001F916 MENU \u2014 Population d'IA ? (5 \u00e0 50, vide = 20)"),
+    ("if", ("not", ("cmp", "=", ("answer",), "")),
+        ("set", "population", ("answer",)),) + clamp("population", 5, 50),
+    ("ask", "MENU \u2014 Mutation \u00b1 ? (2 \u00e0 40, vide = 20)"),
+    ("if", ("not", ("cmp", "=", ("answer",), "")),
+        ("set", "mutation", ("answer",)),) + clamp("mutation", 2, 40),
+    ("ask", "MENU \u2014 Vitesse de d\u00e9part ? (4 \u00e0 10, vide = 6)"),
+    ("if", ("not", ("cmp", "=", ("answer",), "")),
+        ("set", "vitesse", ("answer",)),) + clamp("vitesse", 4, 10),
+    ("ask", "MENU \u2014 Intervalle des vagues en secondes ? (1 \u00e0 3, point d\u00e9cimal ex : 1.5, vide = 1.5)"),
+    ("if", ("not", ("cmp", "=", ("answer",), "")),
+        ("set", "intervalle", ("answer",)),) + clamp("intervalle", 1, 3),
+    ("set", "d\u00e9marr\u00e9", 1),
+    ("broadcast", "demarrer"))
+
+# ---- Stage : boucle des generations (apres le menu)
+bcasthat(STAGE, "demarrer", 60, 620,
     ("deleteall", "genes"),
     ("deleteall", "fitness"),
     ("forever",
         ("deleteall", "genes"),
         ("deleteall", "fitness"),
         ("set", "indexClones", 0),
-        ("repeat", 20,
+        ("repeat", V("population"),
             ("change", "indexClones", 1),
-            ("set", "geneTmp", ("op", "+", V("meilleurGene"), ("rand", -20, 20))),
+            ("set", "geneTmp", ("op", "+", V(GENE),
+                ("rand", ("op", "*", V("mutation"), -1), V("mutation")))),
             ("if", ("cmp", "<", V("geneTmp"), 15),
                 ("set", "geneTmp", 15)),
             ("addlist", "genes", V("geneTmp")),
             ("addlist", "fitness", 0),
             ("cloneof", "IA")),
-        ("set", "vivants", 20),
+        ("set", "vivants", V("population")),
         ("resettimer",),
         ("waituntil", ("or",
             ("cmp", "=", V("vivants"), 0),
@@ -299,16 +329,16 @@ flaghat(STAGE, 60, 20,
         ("broadcast", "tue"),
         ("waituntil", ("cmp", "=", V("vivants"), 0)),
         ("set", "i", 1),
-        ("set", "maxFit", 0),
+        ("set", "bestFit", 0),
         ("set", "bestI", 1),
         ("repeat", ("length", "fitness"),
-            ("if", ("cmp", ">", ("item", "fitness", V("i")), V("maxFit")),
-                ("set", "maxFit", ("item", "fitness", V("i"))),
+            ("if", ("cmp", ">", ("item", "fitness", V("i")), V("bestFit")),
+                ("set", "bestFit", ("item", "fitness", V("i"))),
                 ("set", "bestI", V("i"))),
             ("change", "i", 1)),
-        ("if", ("cmp", ">", V("maxFit"), V("record")),
-            ("set", "record", V("maxFit"))),
-        ("set", "meilleurGene", ("item", "genes", V("bestI"))),
+        ("if", ("cmp", ">", V("bestFit"), V("record")),
+            ("set", "record", V("bestFit"))),
+        ("set", GENE, ("item", "genes", V("bestI"))),
         ("change", G, 1),
         ("change", "vitesse", 0.2)))
 
@@ -354,63 +384,71 @@ bcasthat(IA, "tue", 460, 20,
 bcasthat(IA, "passe", 460, 200,
     ("change", "mesPoints", 1))
 
-# ---- Obstacle : spawner (vagues continues, toutes les 1,5 s)
+# ---- Obstacle : slots (6 places max) + spawner (vagues continues)
+def libere_slot():
+    return (
+        ("replace", "slotVivant", V("monSlot"), 0),
+        ("replace", "slotX", V("monSlot"), 9999))
+
 flaghat(OBS, 60, 20,
     ("hide",),
-    ("deleteall", "vagues"),
+    ("deleteall", "slotX"),
+    ("deleteall", "slotVivant"),
+    ("repeat", 6,
+        ("addlist", "slotX", 9999),
+        ("addlist", "slotVivant", 0)),
+    ("waituntil", ("cmp", "=", V("d\u00e9marr\u00e9"), 1)),
     ("forever",
-        ("set", "dernierT0", ("timer",)),
-        ("addlist", "vagues", V("dernierT0")),
-        ("cloneof", "_myself_"),
-        ("wait", 1.5)))
+        ("set", "jLoc", 1),
+        ("set", "slotIdx", 0),
+        ("repeatuntil", ("or",
+            ("cmp", ">", V("slotIdx"), 0),
+            ("cmp", ">", V("jLoc"), 6)),
+            ("ifelse", ("cmp", "=", ("item", "slotVivant", V("jLoc")), 0),
+                [("set", "slotIdx", V("jLoc"))],
+                [("change", "jLoc", 1)])),
+        ("if", ("cmp", ">", V("slotIdx"), 0),
+            ("replace", "slotVivant", V("slotIdx"), 1),
+            ("cloneof", "_myself_")),
+        ("wait", V("intervalle"))))
 
-# ---- Obstacle : calcul de l'obstacle le plus proche devant les IA
-# x d'une vague = 260 - vitesse * 30 * (timer - instant de spawn)  (30 fps)
-flaghat(OBS, 60, 300,
+# ---- Obstacle : obstacle le plus proche devant les IA (positions reelles, chaque image)
+flaghat(OBS, 60, 480,
     ("forever",
-        ("set", "i", 1),
+        ("set", "iLoc", 1),
         ("set", "obstacleX", 1000),
         ("set", "obstaclePresent", 0),
-        ("repeat", ("length", "vagues"),
-            ("set", "xVague", ("op", "-", 260,
-                ("op", "*", V("vitesse"),
-                    ("op", "*", 30, ("op", "-", ("timer",), ("item", "vagues", V("i"))))))),
-            ("if", ("and",
-                ("cmp", ">", V("xVague"), -200),
-                ("cmp", "<", V("xVague"), V("obstacleX"))),
-                ("set", "obstacleX", V("xVague")),
-                ("set", "obstaclePresent", 1)),
-            ("change", "i", 1))))
+        ("repeat", 6,
+            ("if", ("cmp", "=", ("item", "slotVivant", V("iLoc")), 1),
+                ("if", ("and",
+                    ("cmp", ">", ("item", "slotX", V("iLoc")), -200),
+                    ("cmp", "<", ("item", "slotX", V("iLoc")), V("obstacleX"))),
+                    ("set", "obstacleX", ("item", "slotX", V("iLoc"))),
+                    ("set", "obstaclePresent", 1))),
+            ("change", "iLoc", 1))))
 
 # ---- Obstacle : vie d'un clone
-def nettoie_vague():
-    return (
-        ("set", "iLoc", 1),
-        ("repeat", ("length", "vagues"),
-            ("if", ("cmp", "=", ("item", "vagues", V("iLoc")), V("monT0")),
-                ("delete", "vagues", V("iLoc"))),
-            ("change", "iLoc", 1)))
-
-OBS_CLONE_STMTS = (
+clonehat(OBS, 60, 900,
     ("set", "compt\u00e9", 0),
-    ("set", "monT0", V("dernierT0")),
-    ("goto", 260, -50),
-    ("show",),
-    ("repeatuntil", ("cmp", "<", ("xpos",), -260),
-        ("changex", ("op", "*", V("vitesse"), -1)),
-        ("if", ("and",
-            ("cmp", "=", V("compt\u00e9"), 0),
-            ("cmp", "<", ("xpos",), -175)),
-            ("set", "compt\u00e9", 1),
-            ("broadcast", "passe"))),
-) + nettoie_vague() + (("deleteclone",),)
-
-clonehat(OBS, 60, 560, *OBS_CLONE_STMTS)
+    ("set", "monSlot", V("slotIdx")),
+    ("if", ("cmp", ">", V("monSlot"), 0),
+        ("goto", 260, -50),
+        ("show",),
+        ("repeatuntil", ("cmp", "<", ("xpos",), -260),
+            ("changex", ("op", "*", V("vitesse"), -1)),
+            ("replace", "slotX", V("monSlot"), ("xpos",)),
+            ("if", ("and",
+                ("cmp", "=", V("compt\u00e9"), 0),
+                ("cmp", "<", ("xpos",), -175)),
+                ("set", "compt\u00e9", 1),
+                ("broadcast", "passe"))),
+    ) + libere_slot(),
+    ("deleteclone",))
 
 # ---- Obstacle : fin forcee (timeout de generation)
-# garde-fou : l'original (monT0 = 0) ne nettoie rien
+# garde-fou : l'original (monSlot = 0) ne fait rien
 bcasthat(OBS, "tue", 460, 20,
-    ("if", ("cmp", ">", V("monT0"), 0),) + nettoie_vague(),
+    ("if", ("cmp", ">", V("monSlot"), 0),) + libere_slot(),
     ("deleteclone",))
 
 # ---------------------------------------------------------------- assets
@@ -479,14 +517,22 @@ obs = {
 }
 
 monitors = []
-for idx, (vname, pos) in enumerate([(G, (5, 5)), ("record", (5, 39)),
-                                    ("vivants", (5, 73)), ("vitesse", (5, 107))]):
-    monitors.append({
-        "id": vid(vname), "mode": "default", "opcode": "data_variable",
-        "params": {"VARIABLE": vname}, "sprite": None, "value": 0,
-        "width": 0, "height": 0, "x": pos[0], "y": pos[1], "visible": True,
-        "sliderMin": 0, "sliderMax": 100, "isDiscrete": True,
-    })
+STATS_COL1 = [G, "record", "vivants", "vitesse", GENE]
+STATS_COL2 = ["population", "mutation", "intervalle"]
+y = 5
+for vname in STATS_COL1:
+    monitors.append({"id": vid(vname), "mode": "default", "opcode": "data_variable",
+                     "params": {"VARIABLE": vname}, "sprite": None, "value": 0,
+                     "width": 0, "height": 0, "x": 5, "y": y, "visible": True,
+                     "sliderMin": 0, "sliderMax": 100, "isDiscrete": True})
+    y += 28
+y = 5
+for vname in STATS_COL2:
+    monitors.append({"id": vid(vname), "mode": "default", "opcode": "data_variable",
+                     "params": {"VARIABLE": vname}, "sprite": None, "value": 0,
+                     "width": 0, "height": 0, "x": 165, "y": y, "visible": True,
+                     "sliderMin": 0, "sliderMax": 100, "isDiscrete": True})
+    y += 28
 
 project = {
     "targets": [stage, ia, obs],
@@ -500,8 +546,18 @@ def validate(proj):
     all_ids = set()
     for tgt in proj["targets"]:
         all_ids |= set(tgt["blocks"].keys())
+    declared_vars, declared_lists, broadcasts = set(), set(), set()
+    used_v, used_l, used_b = set(), set(), set()
+    for tgt in proj["targets"]:
+        declared_vars |= {name for name, _ in tgt["variables"].values()}
+        declared_lists |= {name for name, _ in tgt["lists"].values()}
+        broadcasts |= set(tgt["broadcasts"].values())
     for tgt in proj["targets"]:
         for bid, b in tgt["blocks"].items():
+            f = b["fields"]
+            if "VARIABLE" in f: used_v.add(f["VARIABLE"][0])
+            if "LIST" in f: used_l.add(f["LIST"][0])
+            if "BROADCAST_OPTION" in f: used_b.add(f["BROADCAST_OPTION"][0])
             for iname, val in b["inputs"].items():
                 kind = val[0]
                 if kind in (2, 3):
@@ -511,9 +567,15 @@ def validate(proj):
             for stack in ("SUBSTACK", "SUBSTACK2"):
                 if stack in b["inputs"]:
                     assert b["inputs"][stack][0] == 2
-            for fname, fv in b["fields"].items():
-                assert isinstance(fv, list) and len(fv) >= 1
-    print("validation OK — %d blocs" % sum(len(t["blocks"]) for t in proj["targets"]))
+            if b["next"]:
+                assert b["next"] in tgt["blocks"], (tgt["name"], bid)
+                assert tgt["blocks"][b["next"]]["parent"] == bid
+    assert not (used_v - declared_vars), used_v - declared_vars
+    assert not (used_l - declared_lists), used_l - declared_lists
+    assert not (used_b - broadcasts), used_b - broadcasts
+    ids = [bid for t in proj["targets"] for bid in t["blocks"]]
+    assert len(ids) == len(set(ids))
+    print("validation OK \u2014 %d blocs" % len(ids))
 
 validate(project)
 
