@@ -24,7 +24,8 @@ est tout au bout (x = 4400). Chaque génération dure au maximum **60 secondes**
 🎲 **Des niveaux vraiment variés** : jusqu'à **14 événements par niveau** (4 + 2×niveau,
 au lieu de 6), espacement **irrégulier** (des zones calmes, des enchaînements serrés),
 **taille de chaque obstacle tirée au hasard** autour de ton réglage, îles à des
-hauteurs variées — aucun niveau ne ressemble au précédent.
+hauteurs variées — aucun niveau ne ressemble au précédent. Les **murs à escalier**
+sont désormais **fréquents** (~1 événement sur 4 : environ 1 à 4 murs par niveau).
 
 😈 **Thème Hazbin Hotel** : ambiance enfer — ciel carmin, lune rouge, hôtel néon
 « IA HOTEL » dans le menu, sol charrié de lave, pics d'obsidienne, pierres tombales,
