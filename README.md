@@ -18,8 +18,8 @@ en sortent — impossible de rester en l'air). Le niveau change dès que
 🌍 **La map est 10 fois plus grande** : le parcours fait **4600 px** (au lieu d'un seul
 écran) et **défile** — une **caméra suit en permanence le bot le plus avancé**. Les
 obstacles, les îles et les bots sont répartis sur tout le parcours, et la ligne d'arrivée
-est tout au bout (x = 4400). Chaque génération dure au maximum **90 secondes**
-(timeout de sécurité), le temps de traverser le grand monde.
+est tout au bout (x = 4400). Chaque génération dure au maximum **60 secondes**
+(chrono affiché), le temps de traverser le grand monde.
 
 🎲 **Des niveaux vraiment variés** : jusqu'à **14 événements par niveau** (4 + 2×niveau,
 au lieu de 6), espacement **irrégulier** (des zones calmes, des enchaînements serrés),
@@ -90,6 +90,8 @@ niveau augmente avec une bannière **⭐ NIVEAU SUPÉRIEUR !**, et :
 à gauche). Quand le temps est écoulé, les bots encore vivants ne meurent pas pour rien :
 leur récompense compte **leur progression vers l'arrivée** — donc **les plus proches de la
 fin (et ceux qui ont déjà fini, avec leur bonus) sont sauvés en priorité** à la sélection.
+Et si **tous les bots sont morts avant la fin du chrono**, on passe **directement à la
+génération suivante** (sélection immédiate, sans attendre les 60 s).
 
 Chaque niveau est **tiré au hasard une seule fois au début de la génération, AVANT que
 les bots n'apparaissent** (le niveau est entièrement construit, puis seulement les IA
