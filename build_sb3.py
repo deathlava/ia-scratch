@@ -321,7 +321,7 @@ for n in ["g\u00e9n\u00e9ration", "record", "vitesse", "vivants", "indexClones",
           "ecranStats", "graphI", "graphX", "graphY", "apprentissage",
           "force saut", "gravit\u00e9", "bonus arriv\u00e9e", "p\u00e9nalit\u00e9", "taille obs",
           "nbSurv", "worstFit", "worstI", "survivants", "typeObstacle",
-          "cameraX", "leaderX",
+          "cameraX", "leaderX", "nbTotal",
           "g\u00e8ne du meilleur", "g\u00e8ne recul"]:
     STAGE.addvar(n)
 for n in ["genes", "genesB", "fitness", "slotX", "slotVivant", "platX", "platY",
@@ -916,16 +916,27 @@ def etape_niveau():
         ("if", ("cmp", ">", V("xSpawn"), 4350),
             ("set", "xSpawn", 4350)),
         ("set", "xPrev", V("xSpawn")),
-        ("set", "typeTmp", ("rand", 1, 4)),
+        ("set", "typeTmp", ("rand", 1, 6)),
         ("set", "tailleTmp", ("op", "+", V(TOBS), ("rand", -20, 20))),
         ("if", ("cmp", ">", V("tailleTmp"), 135),
             ("set", "tailleTmp", 135)),
         ("if", ("cmp", "<", V("tailleTmp"), 70),
             ("set", "tailleTmp", 70)),
+        ("if", ("cmp", "=", V("typeTmp"), 5),
+            ("set", "tailleTmp", 240)),
         ("addlist", "lvlType", V("typeTmp")),
         ("addlist", "lvlD", V("xSpawn")),
         ("addlist", "lvlHaut", ("rand", -52, 5)),
-        ("addlist", "lvlTaille", V("tailleTmp")))
+        ("addlist", "lvlTaille", V("tailleTmp")),
+        ("if", ("cmp", "=", V("typeTmp"), 5),
+            ("addlist", "lvlType", 4),
+            ("addlist", "lvlD", ("op", "-", V("xSpawn"), 90)),
+            ("addlist", "lvlHaut", 30),
+            ("addlist", "lvlTaille", V(TOBS)),
+            ("addlist", "lvlType", 4),
+            ("addlist", "lvlD", ("op", "+", V("xSpawn"), 70)),
+            ("addlist", "lvlHaut", 40),
+            ("addlist", "lvlTaille", V(TOBS))))
 
 bcasthat(OBS, "nouveauNiveau", 60, 20,
     ("set", "maGen", V(G)),
@@ -943,21 +954,24 @@ bcasthat(OBS, "nouveauNiveau", 60, 20,
         ("change", "iLoc", 1),
         ("if", ("not", ("cmp", ">", V("iLoc"), V("nbEv"))),
             *etape_niveau())),
+    ("set", "nbTotal", ("length", "lvlD")),
     ("set", "iLoc", 0),
     ("repeatuntil", ("or",
-        ("cmp", ">", V("iLoc"), V("nbEv")),
+        ("cmp", ">", V("iLoc"), V("nbTotal")),
         ("or",
             ("cmp", "=", V("d\u00e9marr\u00e9"), 0),
             ("cmp", "<", V(G), V("maGen")))),
         ("change", "iLoc", 1),
-        ("if", ("not", ("cmp", ">", V("iLoc"), V("nbEv"))),
+        ("if", ("not", ("cmp", ">", V("iLoc"), V("nbTotal"))),
             ("set", "xSpawn", ("item", "lvlD", V("iLoc"))),
             ("if", ("cmp", "=", ("item", "lvlType", V("iLoc")), 4),
                 *cherche_plat(),
                 ("if", ("cmp", ">", V("platIdx"), 0),
                     ("set", "hauteurPlat", ("item", "lvlHaut", V("iLoc"))),
                     ("cloneof", "Plateforme"))),
-            ("if", ("cmp", "<", ("item", "lvlType", V("iLoc")), 4),
+            ("if", ("or",
+                ("cmp", "<", ("item", "lvlType", V("iLoc")), 4),
+                ("cmp", "=", ("item", "lvlType", V("iLoc")), 6)),
                 *cherche_slot(),
                 ("if", ("cmp", ">", V("slotIdx"), 0),
                     ("replace", "slotVivant", V("slotIdx"), 1),
@@ -986,6 +1000,8 @@ clonehat(OBS, 60, 900,
          ("if", ("cmp", "=", V("monType"), 1), ("costume", "cactus")),
          ("if", ("cmp", "=", V("monType"), 2), ("costume", "rocher")),
          ("if", ("cmp", "=", V("monType"), 3), ("costume", "buisson")),
+         ("if", ("cmp", "=", V("monType"), 5), ("costume", "mur")),
+         ("if", ("cmp", "=", V("monType"), 6), ("costume", "pique")),
          ("show",),
          ("replace", "slotX", V("monSlot"), V("monX")),
          ("forever",
@@ -1234,6 +1250,31 @@ BUISSON_SVG = svg(24, 60,
     '<circle cx="12" cy="44" r="1.8" fill="#ff2e2e"/><circle cx="19" cy="50" r="1.5" fill="#ff2e2e"/>'
     '<ellipse cx="12" cy="59" rx="10" ry="2.5" fill="#241a1f" opacity="0.6"/>')
 
+MUR_SVG = svg(24, 60,
+    '<rect x="1" y="1" width="22" height="58" fill="#3a2f33" stroke="#150c10" stroke-width="2"/>'
+    '<line x1="1" y1="12" x2="23" y2="12" stroke="#150c10" stroke-width="1.5"/>'
+    '<line x1="1" y1="23" x2="23" y2="23" stroke="#150c10" stroke-width="1.5"/>'
+    '<line x1="1" y1="34" x2="23" y2="34" stroke="#150c10" stroke-width="1.5"/>'
+    '<line x1="1" y1="45" x2="23" y2="45" stroke="#150c10" stroke-width="1.5"/>'
+    '<line x1="12" y1="1" x2="12" y2="12" stroke="#150c10" stroke-width="1.5"/>'
+    '<line x1="6" y1="12" x2="6" y2="23" stroke="#150c10" stroke-width="1.5"/>'
+    '<line x1="18" y1="12" x2="18" y2="23" stroke="#150c10" stroke-width="1.5"/>'
+    '<line x1="12" y1="23" x2="12" y2="34" stroke="#150c10" stroke-width="1.5"/>'
+    '<line x1="6" y1="34" x2="6" y2="45" stroke="#150c10" stroke-width="1.5"/>'
+    '<line x1="18" y1="34" x2="18" y2="45" stroke="#150c10" stroke-width="1.5"/>'
+    '<line x1="12" y1="45" x2="12" y2="58" stroke="#150c10" stroke-width="1.5"/>'
+    '<rect x="7" y="25" width="5" height="8" fill="#ff4d4d" opacity="0.55"/>'
+    '<rect x="14" y="47" width="5" height="8" fill="#ff4d4d" opacity="0.4"/>'
+    '<rect x="3" y="3" width="4" height="7" fill="#571b26" opacity="0.8"/>')
+
+PIQUE_SVG = svg(24, 60,
+    '<polygon points="1,58 4.5,36 8,58" fill="#b8b8c4" stroke="#4a4a55" stroke-width="1.5"/>'
+    '<polygon points="7,58 12,30 17,58" fill="#d0d0da" stroke="#4a4a55" stroke-width="1.5"/>'
+    '<polygon points="16,58 19.5,36 23,58" fill="#b8b8c4" stroke="#4a4a55" stroke-width="1.5"/>'
+    '<rect x="1" y="54" width="22" height="5" fill="#3a2f33" stroke="#150c10" stroke-width="1.5"/>'
+    '<polygon points="4.5,36 6,42 3,42" fill="#ff4d4d" opacity="0.7"/>'
+    '<polygon points="12,30 13.5,38 10.5,38" fill="#ff2e2e" opacity="0.8"/>')
+
 POINT_SVG = svg(10, 10,
     '<circle cx="5" cy="5" r="3.6" fill="#f4c430" stroke="#a8821a" stroke-width="1.6"/>')
 
@@ -1261,13 +1302,15 @@ md_ps, f_ps, d_ps = asset(POP_SEL_SVG)
 md_ro, f_ro, d_ro = asset(ROCHER_SVG)
 md_bu, f_bu, d_bu = asset(BUISSON_SVG)
 md_pt, f_pt, d_pt = asset(POINT_SVG)
+md_mu, f_mu, d_mu = asset(MUR_SVG)
+md_pi, f_pi, d_pi = asset(PIQUE_SVG)
 
 ALL_ASSETS = [(f_bg, d_bg), (f_jeu, d_jeu), (f_stats, d_stats), (f_ia, d_ia),
               (f_ob, d_ob), (f_play, d_play), (f_statbtn, d_statbtn),
               (f_back, d_back), (f_opt, d_opt), (f_cloud, d_cloud),
               (f_band, d_band), (f_plat, d_plat), (f_pp, d_pp), (f_pc, d_pc),
               (f_pa, d_pa), (f_ps, d_ps), (f_ro, d_ro), (f_bu, d_bu),
-              (f_pt, d_pt)]
+              (f_pt, d_pt), (f_mu, d_mu), (f_pi, d_pi)]
 
 # ---------------------------------------------------------------- targets json
 def costume(name, md5ext, cx, cy):
@@ -1310,7 +1353,9 @@ obs = {
     "blocks": OBS.blocks, "comments": {}, "currentCostume": 0,
     "costumes": [costume("cactus", f_ob, 12, 30),
                  costume("rocher", f_ro, 12, 30),
-                 costume("buisson", f_bu, 12, 30)], "sounds": [], "volume": 100,
+                 costume("buisson", f_bu, 12, 30),
+                 costume("mur", f_mu, 12, 30),
+                 costume("pique", f_pi, 12, 30)], "sounds": [], "volume": 100,
     "layerOrder": 3, "visible": False, "x": 300, "y": -50, "size": 100,
     "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
 }

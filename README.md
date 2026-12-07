@@ -83,7 +83,8 @@ niveau augmente avec une bannière **⭐ NIVEAU SUPÉRIEUR !**, et :
 - la **vitesse** gagne +0,3 (en plus des +0,2 par génération, plafond 12)
 - au **niveau 2+** : parcours plus variés (types d'obstacles mélangés)
 - les niveaux restent toujours **franchissables** : espacement minimum garanti entre
-  obstacles (jamais de mur impossible à sauter)
+  obstacles, et les **murs insautables** sont toujours accompagnés d'un **escalier d'îles**
+  (2 plateformes à −90 puis +70 px, hauteurs 30 / 40) pour les contourner par les toits
 
 Chaque niveau est **tiré au hasard une seule fois au début de la génération, AVANT que
 les bots n'apparaissent** (le niveau est entièrement construit, puis seulement les IA
@@ -93,7 +94,11 @@ taille des obstacles, hauteur des îles. **Rien ne bouge** : les obstacles reste
 génération (sélection équitable — tout le monde court le même monde fixe). Le niveau se
 termine quand **tous les bots sont morts** ou que **le dernier a franchi la ligne
 d'arrivée** — puis un nouveau niveau est généré, avec de plus en plus d'événements
-(4 + niveau, plafond 6, espacement garanti) et des bots plus rapides.
+(jusqu'à 14, espacement garanti ≥ 70 px) et des bots plus rapides.
+
+Les **6 types d'événements** : 🌵 pic d'obsidienne, 🪦 pierre tombale, 🥀 buisson mort,
+☁️ île flottante, 🧱 **mur** (taille 240 — trop haut pour sauter, il faut passer par
+l'escalier d'îles) et 🔻 **piques**.
 
 ## 📊 Les stats (avec graphique !)
 
@@ -177,7 +182,8 @@ population enchaîne sauts et prises d'élan — les bots cons sont devenus des 
   **droite et gauche** tout seuls)
 - `Obstacle` : le **générateur de niveau statique** (pose tout le niveau d'un coup à des
   positions fixes au début de chaque génération) + spawner à **slots** (6 obstacles maximum,
-  3 looks : pic d'obsidienne / pierre tombale / buisson mort, avec **animation de pousse**)
+  6 types : pic d'obsidienne / pierre tombale / buisson mort / **mur** / **piques**, avec
+  **animation de pousse**)
 - `Pop` : les récompenses visuelles (**+1 ⭐**, **✗**, **🏁 ARRIVÉE !**, **🧬 SÉLECTION −50%**)
 - `Point` : les points du **graphique** de récompense (1 clone = 1 génération)
 - `Plateforme` : les **îles flottantes** où les bots peuvent atterrir et se poser (6
