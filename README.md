@@ -49,11 +49,11 @@ brumes et fissures de lave irrégulières, îles flottantes à cristaux, pièces
 4. Nomme le projet **« IA apprend jouer »** dans Scratch
 5. Clique sur **🟢 (drapeau vert)** : le **menu principal** s'ouvre avec quatre boutons :
    - **▶ JOUER** : lance l'évolution immédiatement (aucune question)
-   - **🎮 MODE** : choisit le mode de jeu (clic = mode suivant, 5 modes)
+   - **🎮 MODE** : choisit le mode de jeu (clic = mode suivant, 6 modes)
    - **⚙ OPTIONS** : règle tes contraintes (population, mutation, vitesse, intervalle)
    - **📊 STATS** : écran de statistiques dédié, avec le bouton **◀ MENU** pour revenir
 
-## 🎮 Les 5 modes de jeu (bouton 🎮 MODE)
+## 🎮 Les 6 modes de jeu (bouton 🎮 MODE)
 
 Clique sur **🎮 MODE** pour changer de mode (le nom s'affiche sur le bouton), puis **▶ JOUER** :
 
@@ -64,6 +64,7 @@ Clique sur **🎮 MODE** pour changer de mode (le nom s'affiche sur le bouton), 
 | 🏁 **MARATHON** | 90 s | monde 6800 px | niveau 1,5 fois plus long avec 6 événements en plus |
 | 💰 **TRÉSOR** | 60 s | normal | **pièces partout** (3× plus fréquentes, ₵ 6 pts au lieu de 2) : l'évolution sélectionne les ramasseurs de pièces |
 | 💀 **CHAOS** | 40 s | très dense | +8 événements et mutation +8 : tout explose, il faut s'adapter vite |
+| 🥊 **COMBAT** | 60 s | allégé | un **BOSS démon géant** (3 PV) garde la ligne d'arrivée et **pourchasse le bot de tête** : les bots lui sautent dessus pour le piétiner (⭐ +3 par coup, +5 pour le coup final). Toucher le boss autrement = mort. Boss tué = chemin libre ! |
 
 💡 **Astuce évolution rapide** : maintiens **Maj (Shift)** en cliquant sur le drapeau vert →
 mode turbo, les générations défilent beaucoup plus vite.
@@ -267,7 +268,7 @@ NB_EV_MAX = 28         # nombre max d'evenements par niveau
 
 Change une valeur, puis régénère le jeu avec `python3 build_sb3.py` : le fichier `.sb3`
 est recréé avec tes réglages. En jeu, le bouton **⚙ OPTIONS** permet aussi de tout
-changer sans toucher au code, et le bouton **🎮 MODE** applique 5 préréglages de modes
+changer sans toucher au code, et le bouton **🎮 MODE** applique 6 préréglages de modes
 (les modes écrasent vitesse/mutation/temps au lancement — voir le tableau ci-dessus).
 
 ## 🔧 Pour bidouiller (ouvre les blocs !)

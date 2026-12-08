@@ -20,7 +20,7 @@ DEF_BONUS = 20         # points bonus quand une IA arrive a la fin
 DEF_PENALITE = 1       # points en moins quand une IA meurt
 DEF_TAILLE_OBS = 100   # taille des obstacles en % (60 a 140)
 TEMPS_GENERATION = 60  # duree max d'une generation en secondes (mode Classique)
-MODE_LABELS = ["CLASSIQUE", "SPRINT", "MARATHON", "TRESOR", "CHAOS"]
+MODE_LABELS = ["CLASSIQUE", "SPRINT", "MARATHON", "TRESOR", "CHAOS", "COMBAT"]
 FIN_NIVEAU_X = 4400    # position x de la ligne d'arrivee
 ESPACEMENT_MIN = 120   # distance minimale entre deux obstacles (px)
 NB_EV_MAX = 28         # nombre max d'evenements par niveau
@@ -366,7 +366,8 @@ for n in ["g\u00e9n\u00e9ration", "record", "vitesse", "vivants", "indexClones",
           "g\u00e8ne du meilleur", "g\u00e8ne recul", "g\u00e8ne marche",
           "g\u00e8ne double", "g\u00e8ne dash",
           "mode", "finX", "tempsMax", "nbEvExtra",
-          "mutationBase", "precBest", "stagn"]:
+          "mutationBase", "precBest", "stagn",
+          "bossX", "bossY", "bossHP"]:
     STAGE.addvar(n)
 for n in ["genes", "genesB", "genesC", "genesD", "genesE", "fitness", "slotX", "slotVivant", "platX", "platY",
           "lvlType", "lvlD", "lvlHaut", "lvlTaille", "histo",
@@ -379,7 +380,7 @@ for n in ["platIdx", "hauteurPlat"]:
 for n in ["vy", "monGene", "monGene2", "monGeneC", "monGeneD", "monGeneE", "djFait", "dashFait",
           "monIndex", "mesPoints", "auSol", "maTaille",
           "ptsTmp", "obDist", "recul", "precPts", "surPlat", "monX",
-          "bonusPts", "pieceRecu", "platRecu"]:
+          "bonusPts", "pieceRecu", "platRecu", "stompFait"]:
     IA.addvar(n)
 PIECE = Target("Piece")
 for n in ["pX", "pY", "pLoc", "pClone"]:
@@ -519,6 +520,10 @@ bcasthat(STAGE, "lancerJeu", 60, 320,
         ("set", "tempsMax", 40),
         ("set", "nbEvExtra", 8),
         ("set", "mutation", ("op", "+", V("mutation"), 8))),
+    ("if", ("cmp", "=", V("mode"), 6),
+        ("set", "tempsMax", 60),
+        ("set", "nbEvExtra", -6)),
+    ("set", "bossHP", 0),
     *clamp("vitesse", 4, 12),
     *clamp("mutation", 2, 40),
     ("set", "mutationBase", V("mutation")),
@@ -817,6 +822,7 @@ clonehat(IA, 60, 20,
     ("set", "monGeneE", ("item", "genesE", V("monIndex"))),
     ("set", "djFait", 0),
     ("set", "dashFait", 0),
+    ("set", "stompFait", 0),
     ("show",),
     ("set", "monX", ("op", "+", -225, ("rand", 0, 15))),
     ("goto", ("op", "-", V("monX"), V("cameraX")), -65),
@@ -829,6 +835,8 @@ clonehat(IA, 60, 20,
     ("set", "recul", 0),
     ("set", "precPts", 0),
     ("forever",
+        ("if", ("not", ("touching", "Obstacle")),
+            ("set", "stompFait", 0)),
         ("if", ("cmp", "=", V("auSol"), 0),
             ("changey", V("vy")),
             ("change", "vy", ("op", "*", -1, V(GRAV))),
@@ -927,7 +935,23 @@ clonehat(IA, 60, 20,
             ("change", "vivants", -1),
             ("hide",),
             ("deleteclone",)),
-        ("if", ("touching", "Obstacle"),
+        ("if", ("and",
+            ("cmp", "=", V("auSol"), 0),
+            ("cmp", "<", V("vy"), 0),
+            ("cmp", ">", V("bossHP"), 0),
+            ("cmp", "=", V("stompFait"), 0),
+            ("cmp", "<", ("mathop", "abs",
+                ("op", "-", V("monX"), V("bossX"))), 77),
+            ("cmp", ">", ("ypos",), ("op", "+", V("bossY"), 20))),
+            ("set", "vy", ("op", "*", V(FORCE), 1.1)),
+            ("set", "stompFait", 1),
+            ("change", "bossHP", -1),
+            ("change", "bonusPts", 3),
+            ("if", ("cmp", "<", V("bossHP"), 1),
+                ("change", "bonusPts", 5))),
+        ("if", ("and",
+            ("touching", "Obstacle"),
+            ("cmp", "=", V("stompFait"), 0)),
             ("replace", "fitness", V("monIndex"), 0),
             ("if", ("cmp", ">", V("mesPoints"), V(PENAL)),
                 ("replace", "fitness", V("monIndex"),
@@ -979,7 +1003,7 @@ backdrophat(BTN_MODE, "Jeu", 60, 180, ("hide",))
 backdrophat(BTN_MODE, "Stats", 60, 260, ("hide",))
 clickedhat(BTN_MODE, 60, 340,
     ("change", "mode", 1),
-    ("if", ("cmp", ">", V("mode"), 5), ("set", "mode", 1)),
+    ("if", ("cmp", ">", V("mode"), len(MODE_LABELS)), ("set", "mode", 1)),
     *[("if", ("cmp", "=", V("mode"), k + 1), ("costume", name))
       for k, name in enumerate(MODE_LABELS)])
 flaghat(BTN_MODE, 60, 500,
@@ -1366,6 +1390,12 @@ bcasthat(OBS, "nouveauNiveau", 60, 20,
         ("change", "iLoc", 1),
         ("if", ("not", ("cmp", ">", V("iLoc"), V("nbEv"))),
             *etape_niveau())),
+    ("set", "bossHP", 0),
+    ("if", ("cmp", "=", V("mode"), 6),
+        ("addlist", "lvlType", 17),
+        ("addlist", "lvlD", ("op", "-", V("finX"), 250)),
+        ("addlist", "lvlHaut", -27),
+        ("addlist", "lvlTaille", 140)),
     ("set", "nbTotal", ("length", "lvlD")),
     ("set", "iLoc", 0),
     ("repeatuntil", ("or",
@@ -1431,6 +1461,11 @@ clonehat(OBS, 60, 900,
          ("if", ("cmp", "=", V("monType"), 14), ("costume", "plafond")),
          ("if", ("cmp", "=", V("monType"), 15), ("costume", "tour")),
          ("if", ("cmp", "=", V("monType"), 16), ("costume", "lave")),
+         ("if", ("cmp", "=", V("monType"), 17),
+             ("costume", "boss"),
+             ("set", "bossHP", 3),
+             ("set", "bossX", V("monX")),
+             ("set", "bossY", V("baseY"))),
          ("show",),
          ("replace", "slotX", V("monSlot"), V("monX")),
          ("forever",
@@ -1463,7 +1498,23 @@ clonehat(OBS, 60, 900,
                      [("show",), ("costume", "brasier")],
                      [("hide",)])),
              ("if", ("cmp", "=", V("monType"), 13),
-                 ("turn", 24)))],
+                 ("turn", 24)),
+             ("if", ("cmp", "=", V("monType"), 17),
+                 ("set", "bossX", V("monX")),
+                 ("set", "bossY", V("baseY")),
+                 ("ifelse", ("cmp", ">", V("leaderX"), V("monX")),
+                     [("set", "dirObs", 1)],
+                     [("set", "dirObs", -1)]),
+                 ("change", "monX", ("op", "*", 0.8, V("dirObs"))),
+                 ("if", ("cmp", ">", V("monX"), ("op", "+", V("baseX"), 160)),
+                     ("set", "monX", ("op", "+", V("baseX"), 160))),
+                 ("if", ("cmp", "<", V("monX"), ("op", "-", V("baseX"), 160)),
+                     ("set", "monX", ("op", "-", V("baseX"), 160))),
+                 ("if", ("cmp", "<", V("bossHP"), 1),
+                     *libere_slot(),
+                     ("set", "bossX", 99999),
+                     ("set", "bossY", -999),
+                     ("deleteclone",))))],
         [("deleteclone",)]))
 
 # ---- Obstacle : fin forcee (timeout de generation)
@@ -1940,6 +1991,32 @@ def mode_btn_svg(label):
         'fill="#ffe9ec" text-anchor="middle">' + label + '</text>')
 
 MODE_SVGS = [mode_btn_svg(t) for t in MODE_LABELS]
+
+# ---- BOSS du mode COMBAT : grand demon qui pourchasse le bot de tete
+# 3 PV : les bots le battent en lui retombant dessus (stomp), +3 pts par coup
+BOSS_SVG = svg(110, 54,
+    '<defs>'
+    '<linearGradient id="boscorps" x1="0" y1="0" x2="0" y2="1">'
+    '<stop offset="0" stop-color="#ff5540"/><stop offset="0.6" stop-color="#c22a3a"/>'
+    '<stop offset="1" stop-color="#7a1626"/></linearGradient>'
+    '<radialGradient id="bosoeil" cx="0.4" cy="0.4" r="0.7">'
+    '<stop offset="0" stop-color="#ffd95e"/><stop offset="1" stop-color="#ff8c00"/>'
+    '</radialGradient></defs>'
+    '<ellipse cx="55" cy="50" rx="50" ry="4" fill="#0d0205" opacity="0.45"/>'
+    '<path d="M 15 46 Q 10 30 22 22 Q 30 17 42 18 L 68 18 Q 80 17 88 22 Q 100 30 95 46 Z"'
+    ' fill="url(#boscorps)" stroke="#4a0d18" stroke-width="2.5"/>'
+    '<path d="M 22 22 L 12 6 L 26 16 Z" fill="#2b0a14" stroke="#1a0508" stroke-width="1.5"/>'
+    '<path d="M 88 22 L 98 6 L 84 16 Z" fill="#2b0a14" stroke="#1a0508" stroke-width="1.5"/>'
+    '<ellipse cx="38" cy="27" rx="7" ry="5.5" fill="url(#bosoeil)"/>'
+    '<ellipse cx="72" cy="27" rx="7" ry="5.5" fill="url(#bosoeil)"/>'
+    '<circle cx="38" cy="27" r="2.2" fill="#1a0508"/>'
+    '<circle cx="72" cy="27" r="2.2" fill="#1a0508"/>'
+    '<path d="M 40 38 Q 55 30 70 38" stroke="#4a0d18" stroke-width="2.5" fill="none" stroke-linecap="round"/>'
+    '<path d="M 44 37 L 47 42 M 52 35.5 L 55 40.5 M 60 35.5 L 63 40.5 M 68 37 L 71 42"'
+    ' stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>'
+    '<path d="M 30 46 Q 27 50 24 51 M 80 46 Q 83 50 86 51" stroke="#7a1626" stroke-width="2" fill="none"/>'
+    '<circle cx="52" cy="22" r="1.8" fill="#ffd95e" opacity="0.9"/>'
+    '<circle cx="58" cy="22" r="1.8" fill="#ffd95e" opacity="0.9"/>')
 
 CLOUD_SVG = svg(90, 40,
     '<defs>'
@@ -2418,6 +2495,7 @@ md_scie, f_scie, d_scie = asset(SCIE_SVG)
 md_plaf, f_plaf, d_plaf = asset(PLAFOND_SVG)
 md_tour, f_tour, d_tour = asset(TOUR_SVG)
 md_lave, f_lave, d_lave = asset(LAVE_SVG)
+md_boss, f_boss, d_boss = asset(BOSS_SVG)
 md_play, f_play, d_play = asset(PLAY_SVG)
 md_statbtn, f_statbtn, d_statbtn = asset(STATS_BTN_SVG)
 md_back, f_back, d_back = asset(BACK_SVG)
@@ -2508,7 +2586,8 @@ obs = {
                  costume("scie", f_scie, 15, 15),
                  costume("plafond", f_plaf, 30, 10),
                  costume("tour", f_tour, 13, 20),
-                 costume("lave", f_lave, 19, 8)], "sounds": [], "volume": 100,
+                 costume("lave", f_lave, 19, 8),
+                 costume("boss", f_boss, 55, 27)], "sounds": [], "volume": 100,
     "layerOrder": 3, "visible": False, "x": 300, "y": -50, "size": 100,
     "direction": 90, "draggable": False, "rotationStyle": "all around",
 }
