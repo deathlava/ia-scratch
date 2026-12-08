@@ -1,8 +1,31 @@
 #!/usr/bin/env python3
 """Genere un projet Scratch 3 (.sb3) : simulation d'IA genetique qui apprend a sauter
 par-dessus des obstacles, dans le style des videos de Code BH.
-Menu de reglages (population, mutation, vitesse, intervalle des vagues) + stats."""
+Menu de reglages (population, mutation, vitesse, intervalle des vagues) + stats.
+5 modes de jeu (Classique, Sprint, Marathon, Tresor, Chaos) + mutation adaptative."""
 import json, hashlib, zipfile, os
+
+# ================================================================
+#  PARAMETRES : MODIFIE TON JEU ICI
+#  Ce sont les valeurs par defaut au lancement. En jeu, le bouton
+#  OPTIONS du menu permet de les changer sans toucher au code.
+# ================================================================
+DEF_POPULATION = 20    # nombre d'IA par generation (5 a 50)
+DEF_MUTATION = 20      # amplitude des mutations (2 a 40)
+DEF_VITESSE = 6        # vitesse de depart des bots (4 a 10)
+DEF_INTERVALLE = 1.5   # intervalle des vagues en secondes (1 a 3)
+DEF_FORCE = 14         # force du saut (8 a 20)
+DEF_GRAVITE = 1        # gravite (1 = lune, 3 = lourd)
+DEF_BONUS = 20         # points bonus quand une IA arrive a la fin
+DEF_PENALITE = 1       # points en moins quand une IA meurt
+DEF_TAILLE_OBS = 100   # taille des obstacles en % (60 a 140)
+TEMPS_GENERATION = 60  # duree max d'une generation en secondes (mode Classique)
+MODE_LABELS = ["CLASSIQUE", "SPRINT", "MARATHON", "TRESOR", "CHAOS"]
+FIN_NIVEAU_X = 4400    # position x de la ligne d'arrivee
+ESPACEMENT_MIN = 120   # distance minimale entre deux obstacles (px)
+NB_EV_MAX = 28         # nombre max d'evenements par niveau
+GENE_SAUT_MAX = 120    # portee max du declencheur de saut (px)
+GENE_RECUL_MAX = 35    # distance max du pas de recul (px)
 
 # ---------------------------------------------------------------- ids
 def vid(name): return "v_" + name
@@ -324,6 +347,7 @@ OBS = Target("Obstacle")
 BTN_PLAY = Target("BoutonJouer")
 BTN_STATS = Target("BoutonStats")
 BTN_OPT = Target("BoutonOptions")
+BTN_MODE = Target("BoutonMode")
 BTN_BACK = Target("BoutonRetour")
 NUAGE = Target("Nuage")
 ANNONCE = Target("Annonce")
@@ -340,7 +364,9 @@ for n in ["g\u00e9n\u00e9ration", "record", "vitesse", "vivants", "indexClones",
           "nbSurv", "worstFit", "worstI", "survivants", "typeObstacle",
           "cameraX", "leaderX", "nbTotal", "yObstacle", "temps",
           "g\u00e8ne du meilleur", "g\u00e8ne recul", "g\u00e8ne marche",
-          "g\u00e8ne double", "g\u00e8ne dash"]:
+          "g\u00e8ne double", "g\u00e8ne dash",
+          "mode", "finX", "tempsMax", "nbEvExtra",
+          "mutationBase", "precBest", "stagn"]:
     STAGE.addvar(n)
 for n in ["genes", "genesB", "genesC", "genesD", "genesE", "fitness", "slotX", "slotVivant", "platX", "platY",
           "lvlType", "lvlD", "lvlHaut", "lvlTaille", "histo",
@@ -409,10 +435,17 @@ flaghat(STAGE, 60, 20,
     ("set", G, 0),
     ("set", "record", 0),
     ("set", "niveau", 1),
-    ("set", "vitesse", 6),
-    ("set", "population", 20),
-    ("set", "mutation", 20),
-    ("set", "intervalle", 1.5),
+    ("set", "vitesse", DEF_VITESSE),
+    ("set", "population", DEF_POPULATION),
+    ("set", "mutation", DEF_MUTATION),
+    ("set", "intervalle", DEF_INTERVALLE),
+    ("set", "mode", 1),
+    ("set", "finX", FIN_NIVEAU_X),
+    ("set", "tempsMax", TEMPS_GENERATION),
+    ("set", "nbEvExtra", 0),
+    ("set", "mutationBase", DEF_MUTATION),
+    ("set", "precBest", 0),
+    ("set", "stagn", 0),
     ("set", GENE, 30),
     ("set", GENEB, 15),
     ("set", GENEC, 30),
@@ -445,10 +478,10 @@ flaghat(PLAT, 60, 900,
         ("set", "cameraX", ("op", "-", V("leaderX"), 160)),
         ("if", ("cmp", "<", V("cameraX"), 0),
             ("set", "cameraX", 0)),
-        ("if", ("cmp", ">", V("cameraX"), 4200),
-            ("set", "cameraX", 4200)),
+        ("if", ("cmp", ">", V("cameraX"), ("op", "-", V("finX"), 200)),
+            ("set", "cameraX", ("op", "-", V("finX"), 200))),
         ("if", ("cmp", "=", V("d\u00e9marr\u00e9"), 1),
-            ("set", "temps", ("op", "-", 60, ("timer",))),
+            ("set", "temps", ("op", "-", V("tempsMax"), ("timer",))),
             ("if", ("cmp", "<", V("temps"), 0),
                 ("set", "temps", 0)))))
 
@@ -459,7 +492,10 @@ bcasthat(STAGE, "lancerJeu", 60, 320,
     ("set", G, 1),
     ("set", "record", 0),
     ("set", "niveau", 1),
-    ("set", "vitesse", 6),
+    ("set", "vitesse", DEF_VITESSE),
+    ("set", "finX", FIN_NIVEAU_X),
+    ("set", "tempsMax", TEMPS_GENERATION),
+    ("set", "nbEvExtra", 0),
     ("set", GENE, 30),
     ("set", GENEB, 15),
     ("set", GENEC, 30),
@@ -471,6 +507,23 @@ bcasthat(STAGE, "lancerJeu", 60, 320,
     ("deleteall", SURVD),
     ("deleteall", SURVE),
     ("set", "survivants", 0),
+    ("if", ("cmp", "=", V("mode"), 2),
+        ("set", "tempsMax", 25),
+        ("change", "vitesse", 2),
+        ("set", "nbEvExtra", -4)),
+    ("if", ("cmp", "=", V("mode"), 3),
+        ("set", "tempsMax", 90),
+        ("set", "finX", 6800),
+        ("set", "nbEvExtra", 6)),
+    ("if", ("cmp", "=", V("mode"), 5),
+        ("set", "tempsMax", 40),
+        ("set", "nbEvExtra", 8),
+        ("set", "mutation", ("op", "+", V("mutation"), 8))),
+    *clamp("vitesse", 4, 12),
+    *clamp("mutation", 2, 40),
+    ("set", "mutationBase", V("mutation")),
+    ("set", "precBest", 0),
+    ("set", "stagn", 0),
     ("set", "d\u00e9marr\u00e9", 1),
     ("backdrop", "Jeu"),
     ("set", "ecranStats", 0),
@@ -536,6 +589,15 @@ bcasthat(STAGE, "demarrer", 60, 620,
     ("forever",
         ("if", ("cmp", "=", V("bestFit"), 0),
             ("deleteall", SURVC)),
+        ("if", ("cmp", ">", V("bestFit"), V("precBest")),
+            ("set", "precBest", V("bestFit")),
+            ("set", "stagn", 0)),
+        ("if", ("cmp", "<", V("bestFit"), ("op", "+", V("precBest"), 0.5)),
+            ("change", "stagn", 1)),
+        ("ifelse", ("cmp", ">", V("stagn"), 2),
+            [("set", "mutation", ("op", "+", V("mutationBase"), 12)),
+             *clamp("mutation", 2, 40)],
+            [("set", "mutation", V("mutationBase"))]),
         ("deleteall", "genes"),
         ("deleteall", "genesB"),
         ("deleteall", "genesC"),
@@ -613,7 +675,7 @@ bcasthat(STAGE, "demarrer", 60, 620,
         ("resettimer",),
         ("waituntil", ("or",
             ("cmp", "=", V("vivants"), 0),
-            ("cmp", ">", ("timer",), 60))),
+            ("cmp", ">", ("timer",), V("tempsMax")))),
         ("broadcast", "tue"),
         ("waituntil", ("cmp", "=", V("vivants"), 0)),
         ("set", "nbSurv", ("mathop", "floor",
@@ -815,7 +877,9 @@ clonehat(IA, 60, 20,
             ("cmp", "=", V("pieceRecu"), 0),
             ("touching", "Piece")),
             ("set", "pieceRecu", 1),
-            ("change", "bonusPts", 2),
+            ("ifelse", ("cmp", "=", V("mode"), 4),
+                [("change", "bonusPts", 6)],
+                [("change", "bonusPts", 2)]),
             ("sound", "coin")),
         ("if", ("cmp", "=", V("auSol"), 1),
             ("set", "obDist", 9999),
@@ -853,7 +917,7 @@ clonehat(IA, 60, 20,
         ("if", ("cmp", ">", V("mesPoints"), V("precPts")),
             ("broadcast", "bravo")),
         ("set", "precPts", V("mesPoints")),
-        ("if", ("cmp", ">", V("monX"), 4400),
+        ("if", ("cmp", ">", V("monX"), V("finX")),
             ("ifelse", ("cmp", ">", V("mesPoints"), 0),
                 [("replace", "fitness", V("monIndex"),
                     ("op", "+", V("mesPoints"), V(BONUS))),
@@ -905,6 +969,23 @@ for BTN, action in ((BTN_PLAY, "lancerJeu"), (BTN_STATS, "voirStats"),
         ("forever", ("ifelse", ("touching", "_mouse_"),
             [("setsize", 108)],
             [("setsize", 100)])))
+
+# ---- Bouton MODE : cycle Classique -> Sprint -> Marathon -> Tresor -> Chaos
+flaghat(BTN_MODE, 60, 20,
+    ("if", ("cmp", "=", V("d\u00e9marr\u00e9"), 0), ("show",)),
+    ("if", ("cmp", "=", V("d\u00e9marr\u00e9"), 1), ("hide",)))
+backdrophat(BTN_MODE, "Menu", 60, 100, ("show",))
+backdrophat(BTN_MODE, "Jeu", 60, 180, ("hide",))
+backdrophat(BTN_MODE, "Stats", 60, 260, ("hide",))
+clickedhat(BTN_MODE, 60, 340,
+    ("change", "mode", 1),
+    ("if", ("cmp", ">", V("mode"), 5), ("set", "mode", 1)),
+    *[("if", ("cmp", "=", V("mode"), k + 1), ("costume", name))
+      for k, name in enumerate(MODE_LABELS)])
+flaghat(BTN_MODE, 60, 500,
+    ("forever", ("ifelse", ("touching", "_mouse_"),
+        [("setsize", 108)],
+        [("setsize", 100)])))
 
 flaghat(BTN_BACK, 60, 20,
     ("if", ("cmp", "=", V("d\u00e9marr\u00e9"), 0), ("hide",)),
@@ -1105,13 +1186,13 @@ def etape_niveau():
     return (
         ("set", "xSpawn", ("op", "+", 300,
             ("op", "+", ("op", "*",
-                ("op", "/", 4000, ("op", "+", V("nbEv"), 1)),
+                ("op", "/", ("op", "-", V("finX"), 400), ("op", "+", V("nbEv"), 1)),
                 ("op", "-", V("iLoc"), 1)),
                 ("rand", -130, 170)))),
-        ("if", ("cmp", "<", V("xSpawn"), ("op", "+", V("xPrev"), 120)),
-            ("set", "xSpawn", ("op", "+", V("xPrev"), 120))),
-        ("if", ("cmp", ">", V("xSpawn"), 4350),
-            ("set", "xSpawn", 4350)),
+        ("if", ("cmp", "<", V("xSpawn"), ("op", "+", V("xPrev"), ESPACEMENT_MIN)),
+            ("set", "xSpawn", ("op", "+", V("xPrev"), ESPACEMENT_MIN))),
+        ("if", ("cmp", ">", V("xSpawn"), ("op", "-", V("finX"), 50)),
+            ("set", "xSpawn", ("op", "-", V("finX"), 50))),
         ("set", "xPrev", V("xSpawn")),
         ("set", "typeTmp", ("rand", 1, 100)),
         ("if", ("cmp", "<", V("typeTmp"), 16),
@@ -1228,11 +1309,24 @@ def etape_niveau():
                  ("addlist", "lvlD", V("xSpawn")),
                  ("addlist", "lvlHaut", ("op", "+", V("hautTmp"), 20)),
                  ("addlist", "lvlTaille", V(TOBS))],
-                [("if", ("cmp", "<", ("rand", 1, 100), 40),
-                    ("addlist", "piecesX", V("xSpawn")),
-                    ("addlist", "piecesY", ("op", "+", V("hautTmp"), 20)))])),
+                [("if", ("cmp", "=", V("mode"), 4),
+                    ("if", ("cmp", "<", ("rand", 1, 100), 80),
+                        ("addlist", "piecesX", V("xSpawn")),
+                        ("addlist", "piecesY", ("op", "+", V("hautTmp"), 20)))),
+                 ("if", ("and",
+                     ("not", ("cmp", "=", V("mode"), 4)),
+                     ("cmp", "<", ("rand", 1, 100), 40)),
+                     ("addlist", "piecesX", V("xSpawn")),
+                     ("addlist", "piecesY", ("op", "+", V("hautTmp"), 20)))])),
         ("if", ("and",
             ("cmp", "<", V("typeTmp"), 4),
+            ("cmp", "=", V("mode"), 4),
+            ("cmp", "<", ("rand", 1, 100), 70)),
+            ("addlist", "piecesX", ("op", "+", V("xSpawn"), 80)),
+            ("addlist", "piecesY", -42)),
+        ("if", ("and",
+            ("cmp", "<", V("typeTmp"), 4),
+            ("not", ("cmp", "=", V("mode"), 4)),
             ("cmp", "<", ("rand", 1, 100), 25)),
             ("addlist", "piecesX", ("op", "+", V("xSpawn"), 80)),
             ("addlist", "piecesY", -42)),
@@ -1261,8 +1355,11 @@ bcasthat(OBS, "nouveauNiveau", 60, 20,
     ("deleteall", "piecesY"),
     ("set", "nbEv", 2),
     ("change", "nbEv", ("op", "*", V("niveau"), 3)),
-    ("if", ("cmp", ">", V("nbEv"), 22),
-        ("set", "nbEv", 22)),
+    ("change", "nbEv", V("nbEvExtra")),
+    ("if", ("cmp", ">", V("nbEv"), NB_EV_MAX),
+        ("set", "nbEv", NB_EV_MAX)),
+    ("if", ("cmp", "<", V("nbEv"), 2),
+        ("set", "nbEv", 2)),
     ("set", "xPrev", -1000),
     ("set", "iLoc", 0),
     ("repeatuntil", ("cmp", ">", V("iLoc"), V("nbEv")),
@@ -1828,6 +1925,22 @@ BACK_SVG = svg(110, 38,
     '<text x="66" y="26" font-family="sans-serif" font-size="16" font-weight="bold" '
     'fill="#f5efe6" text-anchor="middle">MENU</text>')
 
+# ---- Bouton MODE : 5 modes de jeu (clic = mode suivant)
+def mode_btn_svg(label):
+    return svg(170, 50,
+        '<defs><linearGradient id="mgb" x1="0" y1="0" x2="0" y2="1">'
+        '<stop offset="0" stop-color="#ffb3c1"/><stop offset="0.5" stop-color="#e63946"/>'
+        '<stop offset="1" stop-color="#7a1f2e"/></linearGradient></defs>'
+        '<rect x="3" y="9" width="168" height="44" rx="14" fill="#0d0205" opacity="0.6"/>'
+        '<rect x="2" y="2" width="166" height="46" rx="12" fill="url(#mgb)" stroke="#4a0d18" stroke-width="3"/>'
+        '<rect x="6" y="5" width="158" height="19" rx="10" fill="#ffffff" opacity="0.25"/>'
+        '<text x="85" y="24" font-family="sans-serif" font-size="12" font-weight="bold" '
+        'fill="#4a0d18" text-anchor="middle">MODE (clic : suivant)</text>'
+        '<text x="85" y="42" font-family="sans-serif" font-size="16" font-weight="bold" '
+        'fill="#ffe9ec" text-anchor="middle">' + label + '</text>')
+
+MODE_SVGS = [mode_btn_svg(t) for t in MODE_LABELS]
+
 CLOUD_SVG = svg(90, 40,
     '<defs>'
     '<radialGradient id="smoke" cx="0.5" cy="0.42" r="0.62">'
@@ -2309,6 +2422,7 @@ md_play, f_play, d_play = asset(PLAY_SVG)
 md_statbtn, f_statbtn, d_statbtn = asset(STATS_BTN_SVG)
 md_back, f_back, d_back = asset(BACK_SVG)
 md_opt, f_opt, d_opt = asset(OPT_SVG)
+MODE_ASSETS = [asset(s) for s in MODE_SVGS]
 md_cloud, f_cloud, d_cloud = asset(CLOUD_SVG)
 md_band, f_band, d_band = asset(BAND_SVG)
 md_plat, f_plat, d_plat = asset(PLAT_SVG)
@@ -2470,7 +2584,18 @@ btn_opt = {
     "variables": {}, "lists": {}, "broadcasts": BROADCASTS,
     "blocks": BTN_OPT.blocks, "comments": {}, "currentCostume": 0,
     "costumes": [costume("OPTIONS", f_opt, 85, 25)], "sounds": [], "volume": 100,
-    "layerOrder": 7, "visible": False, "x": 0, "y": -125, "size": 100,
+    "layerOrder": 7, "visible": False, "x": -95, "y": -125, "size": 100,
+    "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
+}
+
+btn_mode = {
+    "isStage": False, "name": "BoutonMode",
+    "variables": {}, "lists": {}, "broadcasts": BROADCASTS,
+    "blocks": BTN_MODE.blocks, "comments": {}, "currentCostume": 0,
+    "costumes": [costume(name, fa[1], 85, 25)
+                 for name, fa in zip(MODE_LABELS, MODE_ASSETS)],
+    "sounds": [], "volume": 100,
+    "layerOrder": 12, "visible": False, "x": 95, "y": -125, "size": 100,
     "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
 }
 
@@ -2529,7 +2654,7 @@ point = {
 
 project = {
     "targets": [stage, nuage, plat, obs, piece, ia, btn_play, btn_stats, btn_opt,
-                btn_back, annonce, pop, point],
+                btn_mode, btn_back, annonce, pop, point],
     "monitors": monitors,
     "extensions": [],
     "meta": {"semver": "3.0.0", "vm": "2.3.4", "agent": "Vibe Code"},

@@ -47,10 +47,23 @@ brumes et fissures de lave irrégulières, îles flottantes à cristaux, pièces
 2. **Fichier → Charger depuis votre ordinateur**
 3. Choisis le fichier `ia_apprend_jouer_code_bh.sb3`
 4. Nomme le projet **« IA apprend jouer »** dans Scratch
-5. Clique sur **🟢 (drapeau vert)** : le **menu principal** s'ouvre avec trois boutons :
+5. Clique sur **🟢 (drapeau vert)** : le **menu principal** s'ouvre avec quatre boutons :
    - **▶ JOUER** : lance l'évolution immédiatement (aucune question)
+   - **🎮 MODE** : choisit le mode de jeu (clic = mode suivant, 5 modes)
    - **⚙ OPTIONS** : règle tes contraintes (population, mutation, vitesse, intervalle)
    - **📊 STATS** : écran de statistiques dédié, avec le bouton **◀ MENU** pour revenir
+
+## 🎮 Les 5 modes de jeu (bouton 🎮 MODE)
+
+Clique sur **🎮 MODE** pour changer de mode (le nom s'affiche sur le bouton), puis **▶ JOUER** :
+
+| Mode | Temps imparti | Niveau | Effet |
+|---|---|---|---|
+| ⚔️ **CLASSIQUE** | 60 s | normal | la course d'évolution telle qu'elle était |
+| ⚡ **SPRINT** | 25 s | plus calme | vitesse de départ +2 : seuls les bots rapides survivent |
+| 🏁 **MARATHON** | 90 s | monde 6800 px | niveau 1,5 fois plus long avec 6 événements en plus |
+| 💰 **TRÉSOR** | 60 s | normal | **pièces partout** (3× plus fréquentes, ₵ 6 pts au lieu de 2) : l'évolution sélectionne les ramasseurs de pièces |
+| 💀 **CHAOS** | 40 s | très dense | +8 événements et mutation +8 : tout explose, il faut s'adapter vite |
 
 💡 **Astuce évolution rapide** : maintiens **Maj (Shift)** en cliquant sur le drapeau vert →
 mode turbo, les générations défilent beaucoup plus vite.
@@ -58,7 +71,7 @@ mode turbo, les générations défilent beaucoup plus vite.
 ## 🖼️ Les 3 écrans
 
 - **Menu principal** (ciel de l'enfer, lune rouge, **hôtel néon IA HOTEL**) : boutons
-  **▶ JOUER**, **⚙ OPTIONS** et **📊 STATS** (ils gonflent au survol de la souris)
+  **▶ JOUER**, **🎮 MODE**, **⚙ OPTIONS** et **📊 STATS** (ils gonflent au survol de la souris)
 - **Jeu** : ciel carmin, lune rouge, montagnes noires, **nuages de fumée qui défilent**,
   **îles de roche flottantes générées automatiquement**, HUD en haut à gauche (niveau,
   génération, record, vivants, vitesse) et **◀ MENU** pour interrompre
@@ -178,6 +191,10 @@ courbe du graphique.
 
 ## 🧬 La sélection naturelle (50 % éliminés !)
 
+🔁 **Mutation adaptative** : si le record de la meilleure IA **ne progresse pas pendant 3 générations**
+(stagnation), la mutation grimpe automatiquement de **+12** (burst d'exploration) jusqu'à ce que
+les bots recommencent à progresser. Ils finissent donc toujours par s'adapter, même bloqués.
+
 À la fin de chaque génération :
 
 1. Les **50 % des IA avec le moins de récompense meurent** — leurs gènes sont jetés.
@@ -228,6 +245,30 @@ s'activer **en même temps** : un bot peut donc marcher **et** sauter **et** rec
 
 Au bout de quelques générations (passe en turbo !), les gènes se stabilisent et toute la
 population enchaîne sauts et prises d'élan — les bots cons sont devenus des champions. 📈
+
+🛠️ **Modifier le jeu simplement (fichier `build_sb3.py`)**
+
+Tout est réglable **en haut du fichier**, dans la section `PARAMETRES : MODIFIE TON JEU ICI` :
+
+```python
+DEF_POPULATION = 20    # nombre d'IA par generation (5 a 50)
+DEF_MUTATION = 20      # amplitude des mutations (2 a 40)
+DEF_VITESSE = 6        # vitesse de depart des bots (4 a 10)
+DEF_FORCE = 14         # force du saut (8 a 20)
+DEF_GRAVITE = 1        # gravite (1 = lune, 3 = lourd)
+DEF_BONUS = 20         # points bonus quand une IA arrive a la fin
+DEF_PENALITE = 1       # points en moins quand une IA meurt
+DEF_TAILLE_OBS = 100   # taille des obstacles en % (60 a 140)
+TEMPS_GENERATION = 60  # duree max d'une generation en secondes
+FIN_NIVEAU_X = 4400    # position x de la ligne d'arrivee
+ESPACEMENT_MIN = 120   # distance minimale entre deux obstacles (px)
+NB_EV_MAX = 28         # nombre max d'evenements par niveau
+```
+
+Change une valeur, puis régénère le jeu avec `python3 build_sb3.py` : le fichier `.sb3`
+est recréé avec tes réglages. En jeu, le bouton **⚙ OPTIONS** permet aussi de tout
+changer sans toucher au code, et le bouton **🎮 MODE** applique 5 préréglages de modes
+(les modes écrasent vitesse/mutation/temps au lancement — voir le tableau ci-dessus).
 
 ## 🔧 Pour bidouiller (ouvre les blocs !)
 
