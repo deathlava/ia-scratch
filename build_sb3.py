@@ -26,6 +26,9 @@ ESPACEMENT_MIN = 120   # distance minimale entre deux obstacles (px)
 NB_EV_MAX = 28         # nombre max d'evenements par niveau
 GENE_SAUT_MAX = 120    # portee max du declencheur de saut (px)
 GENE_RECUL_MAX = 35    # distance max du pas de recul (px)
+TEMPS_MUR_LIMITE = 90  # frames (3 s) dans la zone du mur gauche avant penalite
+PENALITE_MUR = 0.05    # points perdus par frame apres TEMPS_MUR_LIMITE (-1.5/s)
+MUR_GAUCHE_X = -215    # bord de la zone de campement (spawn = -225..-210)
 
 # ---------------------------------------------------------------- ids
 def vid(name): return "v_" + name
@@ -351,7 +354,6 @@ BTN_STATS = Target("BoutonStats")
 BTN_OPT = Target("BoutonOptions")
 BTN_MODE = Target("BoutonMode")
 MODE_BTNS = [Target("Mode" + str(k)) for k in range(1, len(MODE_LABELS) + 1)]
-TITRE_MODE = Target("TitreMode")
 BTN_BACK = Target("BoutonRetour")
 NUAGE = Target("Nuage")
 ANNONCE = Target("Annonce")
@@ -384,7 +386,7 @@ for n in ["platIdx", "hauteurPlat"]:
 for n in ["vy", "monGene", "monGene2", "monGeneC", "monGeneD", "monGeneE", "djFait", "dashFait",
           "monIndex", "mesPoints", "auSol", "maTaille",
           "ptsTmp", "obDist", "recul", "precPts", "surPlat", "monX",
-          "bonusPts", "pieceRecu", "platRecu", "stompFait"]:
+          "bonusPts", "pieceRecu", "platRecu", "stompFait", "tempsMur"]:
     IA.addvar(n)
 PIECE = Target("Piece")
 for n in ["pX", "pY", "pLoc", "pClone"]:
@@ -842,6 +844,7 @@ clonehat(IA, 60, 20,
     ("set", "auSol", 1),
     ("set", "recul", 0),
     ("set", "precPts", 0),
+    ("set", "tempsMur", 0),
     ("forever",
         ("if", ("not", ("touching", "Obstacle")),
             ("set", "stompFait", 0)),
@@ -922,6 +925,11 @@ clonehat(IA, 60, 20,
             ("change", "monX", ("op", "/", V("vitesse"), 3))),
         ("if", ("cmp", "<", V("monX"), -235),
             ("set", "monX", -235)),
+        ("ifelse", ("cmp", "<", V("monX"), MUR_GAUCHE_X),
+            [("change", "tempsMur", 1),
+             ("if", ("cmp", ">", V("tempsMur"), TEMPS_MUR_LIMITE),
+                ("change", "bonusPts", -PENALITE_MUR))],
+            [("set", "tempsMur", 0)]),
         ("if", ("cmp", ">", V("monX"), V("leaderX")),
             ("set", "leaderX", V("monX"))),
         ("setx", ("op", "-", V("monX"), V("cameraX"))),
@@ -1042,12 +1050,6 @@ for k, btn in enumerate(MODE_BTNS, 1):
         ("forever", ("ifelse", ("touching", "_mouse_"),
             [("setsize", 108)],
             [("setsize", 100)])))
-
-flaghat(TITRE_MODE, 60, 20, ("hide",))
-backdrophat(TITRE_MODE, "Menu", 60, 100, ("hide",))
-backdrophat(TITRE_MODE, "ChoixMode", 60, 140, ("show",))
-backdrophat(TITRE_MODE, "Jeu", 60, 180, ("hide",))
-backdrophat(TITRE_MODE, "Stats", 60, 220, ("hide",))
 
 flaghat(BTN_BACK, 60, 20,
     ("if", ("cmp", "=", V("d\u00e9marr\u00e9"), 0), ("hide",)),
@@ -1749,7 +1751,7 @@ OBS_SVG = svg(24, 60,
     '<polygon points="5,52 8,49.5 7.5,53.5" fill="#571b26"/>'
     '<polygon points="17,54 19.5,51 20,55" fill="#571b26"/>')
 
-MENU_BG = svg(480, 360,
+MENU_SCENE = (
     '<defs>'
     '<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">'
     '<stop offset="0" stop-color="#0d0106"/><stop offset="0.4" stop-color="#3d0714"/>'
@@ -1854,6 +1856,30 @@ MENU_BG = svg(480, 360,
     'text-anchor="middle">Des d\u00e9mons tr\u00e8s cons au d\u00e9part qui deviennent des champions</text>'
     '<text x="240" y="346" font-family="sans-serif" font-size="12" fill="#ffd95e" '
     'text-anchor="middle">\u25b6 Appuie d&apos;abord sur le drapeau vert \u2022 Maj + drapeau = mode turbo</text>'
+    '<rect width="480" height="360" fill="url(#vig1)"/>')
+
+MENU_BG = svg(480, 360, MENU_SCENE)
+
+# ---- Decor dedie de l'ecran de choix : scene du menu assombrie + panneau neon
+MODECHOIX_BG = svg(480, 360, MENU_SCENE +
+    '<rect width="480" height="360" fill="#0d0205" opacity="0.55"/>'
+    '<rect x="46" y="46" width="388" height="298" rx="20" fill="#ff4fa3" opacity="0.16"/>'
+    '<rect x="50" y="50" width="380" height="290" rx="16" fill="#160409" opacity="0.9"'
+    ' stroke="#e63946" stroke-width="3"/>'
+    '<rect x="57" y="57" width="366" height="276" rx="11" fill="none" stroke="#ff8fc0"'
+    ' stroke-width="1.2" opacity="0.45"/>'
+    '<polygon points="50,52 62,36 74,52" fill="#1d060c" stroke="#e63946" stroke-width="1.5"/>'
+    '<polygon points="406,52 418,36 430,52" fill="#1d060c" stroke="#e63946" stroke-width="1.5"/>'
+    '<text x="242" y="82" font-family="sans-serif" font-size="20" font-weight="bold" '
+    'fill="#7a0a38" text-anchor="middle">CHOISIS TON MODE DE JEU</text>'
+    '<text x="240" y="80" font-family="sans-serif" font-size="20" font-weight="bold" '
+    'fill="#ffe9ec" text-anchor="middle">CHOISIS TON MODE DE JEU</text>'
+    '<text x="240" y="91" font-family="sans-serif" font-size="10" fill="#ff8fc0" '
+    'text-anchor="middle">Clique un mode pour lancer la simulation</text>'
+    '<polygon points="75,309 77,315 83,315 78,319 80,325 75,321 70,325 72,319 67,315 73,315"'
+    ' fill="#ffd95e" opacity="0.9"/>'
+    '<polygon points="405,309 407,315 413,315 408,319 410,325 405,321 400,325 402,319 397,315 403,315"'
+    ' fill="#ffd95e" opacity="0.9"/>'
     '<rect width="480" height="360" fill="url(#vig1)"/>')
 
 JEU_BG = svg(480, 360,
@@ -2049,24 +2075,62 @@ def mode_btn_svg(label):
 
 MODE_SVGS = [mode_btn_svg(t) for t in MODE_LABELS]
 
-# ---- Ecran de choix du mode : un gros bouton par mode + banniere titre
-def mode_pick_svg(label):
-    return svg(170, 50,
-        '<defs><linearGradient id="pgb" x1="0" y1="0" x2="0" y2="1">'
-        '<stop offset="0" stop-color="#ffb3c1"/><stop offset="0.5" stop-color="#e63946"/>'
-        '<stop offset="1" stop-color="#7a1f2e"/></linearGradient></defs>'
-        '<rect x="3" y="9" width="168" height="44" rx="14" fill="#0d0205" opacity="0.6"/>'
-        '<rect x="2" y="2" width="166" height="46" rx="12" fill="url(#pgb)" stroke="#4a0d18" stroke-width="3"/>'
-        '<rect x="6" y="5" width="158" height="19" rx="10" fill="#ffffff" opacity="0.25"/>'
-        '<text x="85" y="33" font-family="sans-serif" font-size="17" font-weight="bold" '
-        'fill="#ffe9ec" text-anchor="middle">' + label + '</text>')
+# ---- Ecran de choix du mode : un gros bouton colore par mode (icone + nom +
+# description), cliquer un mode le selectionne et lance la simulation direct
+MODE_STYLES = [
+    ("CLASSIQUE", "#ffb3c1", "#e63946", "#8d1024", "#4a0714",
+     "la course d'\u00e9volution",
+     '<line x1="20" y1="12" x2="20" y2="38" stroke="#ffe9ec" stroke-width="2.5"'
+     ' stroke-linecap="round"/>'
+     '<polygon points="20,13 34,17.5 20,22" fill="#ffe9ec"/>'),
+    ("SPRINT", "#ffd9a3", "#f77f2f", "#8d3d10", "#4a2005",
+     "25 s, vitesse +2",
+     '<polygon points="29,9 19,26 25,26 22,41 33,23 27,23" fill="#ffe9ec"'
+     ' stroke="#ffe9ec" stroke-width="1" stroke-linejoin="round"/>'),
+    ("MARATHON", "#d5b3f5", "#8a4fd8", "#4a1f80", "#2a0f50",
+     "90 s, monde g\u00e9ant",
+     '<polygon points="13,38 23,17 29,28 33,22 40,38" fill="#ffe9ec"'
+     ' stroke="#ffe9ec" stroke-width="1" stroke-linejoin="round"/>'
+     '<polygon points="21,22 23,17 25,21 23,24" fill="#8a4fd8"/>'),
+    ("TRESOR", "#fff3b0", "#f2b62f", "#8d6a10", "#4a3405",
+     "pi\u00e8ces d'or bonus",
+     '<circle cx="27" cy="25" r="10" fill="#ffe9ec"/>'
+     '<circle cx="27" cy="25" r="6.5" fill="none" stroke="#f2b62f" stroke-width="1.8"/>'
+     '<line x1="27" y1="20" x2="27" y2="30" stroke="#f2b62f" stroke-width="1.8"'
+     ' stroke-linecap="round"/>'),
+    ("CHAOS", "#ffb3e0", "#e6399b", "#7a1050", "#400a2c",
+     "2x obstacles, 40 s",
+     '<polygon points="27,10 30,21 41,25 30,29 27,40 24,29 13,25 24,21"'
+     ' fill="#ffe9ec"/>'),
+    ("COMBAT", "#ffb3a3", "#c22a3a", "#5a0f1e", "#30060e",
+     "boss d\u00e9mon, 3 PV",
+     '<line x1="22" y1="33" x2="33" y2="17" stroke="#ffe9ec" stroke-width="3"'
+     ' stroke-linecap="round"/>'
+     '<line x1="17" y1="27" x2="26" y2="36" stroke="#ffe9ec" stroke-width="2.5"'
+     ' stroke-linecap="round"/>'
+     '<circle cx="16" cy="37" r="2.2" fill="#ffe9ec"/>'),
+]
 
-MODE_PICK_SVGS = [mode_pick_svg(t) for t in MODE_LABELS]
-CHOIX_TITRE_SVG = svg(280, 40,
-    '<rect x="2" y="2" width="276" height="36" rx="12" fill="#0d0205" opacity="0.75"'
-    ' stroke="#e63946" stroke-width="2.5"/>'
-    '<text x="140" y="26" font-family="sans-serif" font-size="17" font-weight="bold" '
-    'fill="#ffe9ec" text-anchor="middle">CHOISIS TON MODE DE JEU</text>')
+def mode_pick_svg(idx):
+    name, c1, c2, c3, c5, desc, icon = MODE_STYLES[idx]
+    return svg(170, 50,
+        '<defs><linearGradient id="pg' + str(idx) + '" x1="0" y1="0" x2="0" y2="1">'
+        '<stop offset="0" stop-color="' + c1 + '"/><stop offset="0.5" stop-color="' + c2 + '"/>'
+        '<stop offset="1" stop-color="' + c3 + '"/></linearGradient></defs>'
+        '<rect x="3" y="9" width="168" height="44" rx="14" fill="#0d0205" opacity="0.6"/>'
+        '<rect x="2" y="2" width="166" height="46" rx="12" fill="url(#pg' + str(idx) + ')"'
+        ' stroke="' + c5 + '" stroke-width="3"/>'
+        '<rect x="6" y="5" width="158" height="17" rx="8.5" fill="#ffffff" opacity="0.22"/>'
+        '<rect x="6" y="36" width="158" height="9" rx="4.5" fill="#0d0205" opacity="0.18"/>'
+        '<circle cx="26" cy="25" r="17" fill="#0d0205" opacity="0.55"/>'
+        '<circle cx="26" cy="25" r="17" fill="none" stroke="' + c1 + '" stroke-width="2"/>'
+        + icon +
+        '<text x="106" y="27" font-family="sans-serif" font-size="15" font-weight="bold" '
+        'fill="#ffe9ec" text-anchor="middle">' + name + '</text>'
+        '<text x="106" y="41" font-family="sans-serif" font-size="9" '
+        'fill="#ffe9ec" opacity="0.85" text-anchor="middle">' + desc + '</text>')
+
+MODE_PICK_SVGS = [mode_pick_svg(k) for k in range(len(MODE_STYLES))]
 
 # ---- BOSS du mode COMBAT : grand demon qui pourchasse le bot de tete
 # 3 PV : les bots le battent en lui retombant dessus (stomp), +3 pts par coup
@@ -2578,7 +2642,7 @@ md_back, f_back, d_back = asset(BACK_SVG)
 md_opt, f_opt, d_opt = asset(OPT_SVG)
 MODE_ASSETS = [asset(s) for s in MODE_SVGS]
 MODE_PICK_ASSETS = [asset(s) for s in MODE_PICK_SVGS]
-md_titre, f_titre, d_titre = asset(CHOIX_TITRE_SVG)
+md_mchoix, f_mchoix, d_mchoix = asset(MODECHOIX_BG)
 md_cloud, f_cloud, d_cloud = asset(CLOUD_SVG)
 md_band, f_band, d_band = asset(BAND_SVG)
 md_plat, f_plat, d_plat = asset(PLAT_SVG)
@@ -2607,7 +2671,7 @@ ALL_ASSETS = [(f_bg, d_bg), (f_jeu, d_jeu), (f_stats, d_stats), (f_ia, d_ia),
               (f_pt, d_pt), (f_mu, d_mu), (f_pi, d_pi), (f_piece, d_piece),
               (f_band2, d_band2), (f_spark, d_spark),
               (f_boom, d_boom), (f_coin, d_coin), (f_fanf, d_fanf), (f_niv, d_niv),
-              *[(fa[1], fa[2]) for fa in MODE_PICK_ASSETS], (f_titre, d_titre)]
+              *[(fa[1], fa[2]) for fa in MODE_PICK_ASSETS], (f_mchoix, d_mchoix)]
 
 # ---------------------------------------------------------------- targets json
 def costume(name, md5ext, cx, cy):
@@ -2628,7 +2692,7 @@ stage = {
     "broadcasts": BROADCASTS, "blocks": STAGE.blocks, "comments": {},
     "currentCostume": 0, "costumes": [
         costume("Menu", f_bg, 240, 180),
-        costume("ChoixMode", f_bg, 240, 180),
+        costume("ChoixMode", f_mchoix, 240, 180),
         costume("Jeu", f_jeu, 240, 180),
         costume("Stats", f_stats, 240, 180)],
     "sounds": [], "volume": 100, "layerOrder": 0,
@@ -2760,8 +2824,8 @@ btn_mode = {
 
 mode_btns = []
 for k, (lbl, fa) in enumerate(zip(MODE_LABELS, MODE_PICK_ASSETS), 1):
-    gx = -105 if k % 2 == 1 else 105
-    gy = 75 - ((k - 1) // 2) * 70
+    gx = -95 if k % 2 == 1 else 95
+    gy = 60 - ((k - 1) // 2) * 70
     mode_btns.append({
         "isStage": False, "name": "Mode" + str(k),
         "variables": {}, "lists": {}, "broadcasts": BROADCASTS,
@@ -2770,15 +2834,6 @@ for k, (lbl, fa) in enumerate(zip(MODE_LABELS, MODE_PICK_ASSETS), 1):
         "layerOrder": 12 + k, "visible": False, "x": gx, "y": gy, "size": 100,
         "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
     })
-
-titre_mode = {
-    "isStage": False, "name": "TitreMode",
-    "variables": {}, "lists": {}, "broadcasts": BROADCASTS,
-    "blocks": TITRE_MODE.blocks, "comments": {}, "currentCostume": 0,
-    "costumes": [costume("Choix", f_titre, 140, 20)], "sounds": [], "volume": 100,
-    "layerOrder": 19, "visible": False, "x": 0, "y": 145, "size": 100,
-    "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
-}
 
 btn_back = {
     "isStage": False, "name": "BoutonRetour",
@@ -2836,7 +2891,7 @@ point = {
 project = {
     "targets": [stage, nuage, plat, obs, piece, ia, btn_play, btn_stats, btn_opt,
                 btn_mode, btn_back, annonce, pop, point,
-                *mode_btns, titre_mode],
+                *mode_btns],
     "monitors": monitors,
     "extensions": [],
     "meta": {"semver": "3.0.0", "vm": "2.3.4", "agent": "Vibe Code"},

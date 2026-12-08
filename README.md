@@ -48,7 +48,7 @@ brumes et fissures de lave irrégulières, îles flottantes à cristaux, pièces
 3. Choisis le fichier `ia_apprend_jouer_code_bh.sb3`
 4. Nomme le projet **« IA apprend jouer »** dans Scratch
 5. Clique sur **🟢 (drapeau vert)** : le **menu principal** s'ouvre avec quatre boutons :
-   - **▶ JOUER** : ouvre l'écran de **choix du mode de jeu** — les 6 modes sont proposés en gros boutons, il suffit d'en cliquer un pour lancer la simulation avec
+   - **▶ JOUER** : ouvre l'écran de **choix du mode de jeu** — un panneau néon sur le décor de l'hôtel, avec un gros bouton coloré par mode (icône + nom + description) ; il suffit d'en cliquer un pour lancer la simulation avec
    - **🎮 MODE** : choisit le mode de jeu (clic = mode suivant, 6 modes)
    - **⚙ OPTIONS** : règle tes contraintes (population, mutation, vitesse, intervalle)
    - **📊 STATS** : écran de statistiques dédié, avec le bouton **◀ MENU** pour revenir
@@ -167,6 +167,7 @@ Compteurs affichés :
 - **gène du meilleur** : la distance de saut de la meilleure IA — c'est LE chiffre à
   regarder : quand il se stabilise, l'IA a « compris »
 - **gène recul** : de combien la meilleure IA recule avant de sauter (prise d'élan)
+- **zone de campement** : une IA qui reste plus de 3 s dans la zone du mur gauche (x < -215) perd des points en continu (-1,5/s) — finies les IA planées au départ qui n'avancent jamais
 - **gène double** : la chance de double saut en l'air de la meilleure IA
 - **gène dash** : la chance de dash (boost de vitesse) de la meilleure IA
 - **vitesse** : vitesse de course des bots
