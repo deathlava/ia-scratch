@@ -105,7 +105,7 @@ niveau augmente avec une bannière **⭐ NIVEAU SUPÉRIEUR !**, et :
 - au **niveau 2+** : parcours plus variés (types d'obstacles mélangés)
 - les niveaux restent toujours **franchissables** : espacement minimum garanti entre
   obstacles, et les **murs insautables** sont toujours accompagnés d'un **escalier d'îles**
-  (2 plateformes à −90 puis +70 px, hauteurs 30 / 40) pour les contourner par les toits
+  (3 îles : −110 px hauteur 28 pour monter, +90 px hauteur 34 derrière le mur, +220 px hauteur 30 en rejoignette)
 
 ⏱️ **Temps imparti : chaque génération dure 60 secondes** (le chrono s'affiche en haut
 à gauche). Quand le temps est écoulé, les bots encore vivants ne meurent pas pour rien :
@@ -132,8 +132,8 @@ Les **16 types d'événements** :
 | 🌵 pic d'obsidienne | saute par-dessus |
 | 🪦 pierre tombale | saute par-dessus |
 | 🧮 buisson mort | saute par-dessus |
-| ☁️ îte flottante | bonus +1 si posé dessus (parfois avec des piques !) |
-| 🧱 mur | trop haut pour sauter : contourne-le par l'escalier d'îtes |
+| ☁️ île flottante | bonus +1 si posé dessus (parfois avec des piques !) |
+| 🧱 mur | trop haut pour sauter : contourne-le par l'escalier d'îles (3 plateformes) |
 | 🔻 piques | posés au sol **et sur les îtes** (40 % des îtes en hébergent) |
 | 🕳 **trou** | saute par-dessus le gouffre |
 | ⛳ **fosse** | un gouffre plus large : saut parfait (ou dash !) |
@@ -283,7 +283,7 @@ changer sans toucher au code, et le bouton **🎮 MODE** applique 6 préréglage
   **animation de pousse**)
 - `Pop` : les récompenses visuelles (**+1 ⭐**, **✗**, **🏁 ARRIVÉE !**, **🧬 SÉLECTION −50%**)
 - `Point` : les points du **graphique** de récompense (1 clone = 1 génération)
-- `Plateforme` : les **îles flottantes** où les bots peuvent atterrir et se poser (6
+- `Plateforme` : les **îles flottantes** où les bots peuvent atterrir et se poser (18
   slots, hauteur aléatoire) — un bot qui saute d'une île en enchaîne une autre, mais il
   retombe toujours (plus de bug « les bots volent »)
 - `Nuage` : parallaxe (les nuages défilent à la vitesse du jeu)
