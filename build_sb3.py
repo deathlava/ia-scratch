@@ -33,6 +33,7 @@ def lid(name): return "l_" + name
 BCAST = {"tue": "bc_tue", "demarrer": "bc_demarrer",
          "lancerJeu": "bc_lancerjeu", "voirStats": "bc_voirstats",
          "retourMenu": "bc_retourmenu", "options": "bc_options",
+         "choixMode": "bc_choixmode",
          "niveauUp": "bc_niveauup", "nouveauNiveau": "bc_nouveauniveau",
          "bravo": "bc_bravo", "oups": "bc_oups", "arrivee": "bc_arrivee",
          "selection": "bc_selection", "piecesPretes": "bc_piecespretes",
@@ -41,6 +42,7 @@ BCAST = {"tue": "bc_tue", "demarrer": "bc_demarrer",
 BC_NAME = {"tue": "tue", "demarrer": "d\u00e9marrer",
            "lancerJeu": "lancerJeu", "voirStats": "voirStats",
            "retourMenu": "retourMenu", "options": "options",
+           "choixMode": "choixMode",
            "niveauUp": "niveauSup\u00e9rieur", "nouveauNiveau": "nouveau niveau",
            "bravo": "bravo +1", "oups": "oups", "arrivee": "arriv\u00e9e +20",
            "selection": "s\u00e9lection", "piecesPretes": "pi\u00e8ces pr\u00eates",
@@ -348,6 +350,8 @@ BTN_PLAY = Target("BoutonJouer")
 BTN_STATS = Target("BoutonStats")
 BTN_OPT = Target("BoutonOptions")
 BTN_MODE = Target("BoutonMode")
+MODE_BTNS = [Target("Mode" + str(k)) for k in range(1, len(MODE_LABELS) + 1)]
+TITRE_MODE = Target("TitreMode")
 BTN_BACK = Target("BoutonRetour")
 NUAGE = Target("Nuage")
 ANNONCE = Target("Annonce")
@@ -486,7 +490,11 @@ flaghat(PLAT, 60, 900,
             ("if", ("cmp", "<", V("temps"), 0),
                 ("set", "temps", 0)))))
 
-# ---- Stage : bouton JOUER -> demarrage immediat avec les reglages actuels
+# ---- Stage : bouton JOUER -> ecran de choix du mode de jeu (6 modes proposes)
+bcasthat(STAGE, "choixMode", 60, 300,
+    ("backdrop", "ChoixMode"))
+
+# ---- Stage : lancement de la simulation avec le mode choisi
 bcasthat(STAGE, "lancerJeu", 60, 320,
     ("stopother",),
     ("broadcast", "tue"),
@@ -986,12 +994,13 @@ bcasthat(IA, "tue", 460, 20,
 # ---- Boutons : visibilite (init au drapeau, puis selon l'ecran) + clic
 # les boutons n'apparaissent qu'apres le drapeau vert : ainsi les boucles du jeu
 # (obstacles, positions) sont toujours initialisees avant de pouvoir cliquer
-for BTN, action in ((BTN_PLAY, "lancerJeu"), (BTN_STATS, "voirStats"),
+for BTN, action in ((BTN_PLAY, "choixMode"), (BTN_STATS, "voirStats"),
                     (BTN_OPT, "options")):
     flaghat(BTN, 60, 20,
         ("if", ("cmp", "=", V("d\u00e9marr\u00e9"), 0), ("show",)),
         ("if", ("cmp", "=", V("d\u00e9marr\u00e9"), 1), ("hide",)))
     backdrophat(BTN, "Menu", 60, 100, ("show",))
+    backdrophat(BTN, "ChoixMode", 60, 140, ("hide",))
     backdrophat(BTN, "Jeu", 60, 180, ("hide",))
     backdrophat(BTN, "Stats", 60, 260, ("hide",))
     clickedhat(BTN, 60, 340, ("broadcast", action))
@@ -1005,6 +1014,7 @@ flaghat(BTN_MODE, 60, 20,
     ("if", ("cmp", "=", V("d\u00e9marr\u00e9"), 0), ("show",)),
     ("if", ("cmp", "=", V("d\u00e9marr\u00e9"), 1), ("hide",)))
 backdrophat(BTN_MODE, "Menu", 60, 100, ("show",))
+backdrophat(BTN_MODE, "ChoixMode", 60, 140, ("hide",))
 backdrophat(BTN_MODE, "Jeu", 60, 180, ("hide",))
 backdrophat(BTN_MODE, "Stats", 60, 260, ("hide",))
 clickedhat(BTN_MODE, 60, 340,
@@ -1017,10 +1027,33 @@ flaghat(BTN_MODE, 60, 500,
         [("setsize", 108)],
         [("setsize", 100)])))
 
+# ---- Ecran de choix du mode : ouvert par le bouton JOUER. Un gros bouton par
+# mode : cliquer un mode le selectionne et lance la simulation direct
+for k, btn in enumerate(MODE_BTNS, 1):
+    flaghat(btn, 60, 20, ("hide",))
+    backdrophat(btn, "Menu", 60, 100, ("hide",))
+    backdrophat(btn, "ChoixMode", 60, 140, ("show",))
+    backdrophat(btn, "Jeu", 60, 180, ("hide",))
+    backdrophat(btn, "Stats", 60, 220, ("hide",))
+    clickedhat(btn, 60, 260,
+        ("set", "mode", k),
+        ("broadcast", "lancerJeu"))
+    flaghat(btn, 60, 340,
+        ("forever", ("ifelse", ("touching", "_mouse_"),
+            [("setsize", 108)],
+            [("setsize", 100)])))
+
+flaghat(TITRE_MODE, 60, 20, ("hide",))
+backdrophat(TITRE_MODE, "Menu", 60, 100, ("hide",))
+backdrophat(TITRE_MODE, "ChoixMode", 60, 140, ("show",))
+backdrophat(TITRE_MODE, "Jeu", 60, 180, ("hide",))
+backdrophat(TITRE_MODE, "Stats", 60, 220, ("hide",))
+
 flaghat(BTN_BACK, 60, 20,
     ("if", ("cmp", "=", V("d\u00e9marr\u00e9"), 0), ("hide",)),
     ("if", ("cmp", "=", V("d\u00e9marr\u00e9"), 1), ("show",)))
 backdrophat(BTN_BACK, "Menu", 60, 100, ("hide",))
+backdrophat(BTN_BACK, "ChoixMode", 60, 140, ("show",))
 backdrophat(BTN_BACK, "Jeu", 60, 180, ("show",))
 backdrophat(BTN_BACK, "Stats", 60, 260, ("show",))
 clickedhat(BTN_BACK, 60, 340, ("broadcast", "retourMenu"))
@@ -1032,6 +1065,7 @@ flaghat(BTN_BACK, 60, 420,
 # ---- Nuages : decore qui defile en parallaxe (vitesse liee au jeu)
 flaghat(NUAGE, 60, 20, ("hide",), ("set", "estClone", 0))
 backdrophat(NUAGE, "Menu", 60, 100, ("hide",))
+backdrophat(NUAGE, "ChoixMode", 60, 140, ("hide",))
 backdrophat(NUAGE, "Stats", 60, 180, ("hide",))
 backdrophat(NUAGE, "Jeu", 60, 260,
     ("goto", -60, 120),
@@ -2015,6 +2049,25 @@ def mode_btn_svg(label):
 
 MODE_SVGS = [mode_btn_svg(t) for t in MODE_LABELS]
 
+# ---- Ecran de choix du mode : un gros bouton par mode + banniere titre
+def mode_pick_svg(label):
+    return svg(170, 50,
+        '<defs><linearGradient id="pgb" x1="0" y1="0" x2="0" y2="1">'
+        '<stop offset="0" stop-color="#ffb3c1"/><stop offset="0.5" stop-color="#e63946"/>'
+        '<stop offset="1" stop-color="#7a1f2e"/></linearGradient></defs>'
+        '<rect x="3" y="9" width="168" height="44" rx="14" fill="#0d0205" opacity="0.6"/>'
+        '<rect x="2" y="2" width="166" height="46" rx="12" fill="url(#pgb)" stroke="#4a0d18" stroke-width="3"/>'
+        '<rect x="6" y="5" width="158" height="19" rx="10" fill="#ffffff" opacity="0.25"/>'
+        '<text x="85" y="33" font-family="sans-serif" font-size="17" font-weight="bold" '
+        'fill="#ffe9ec" text-anchor="middle">' + label + '</text>')
+
+MODE_PICK_SVGS = [mode_pick_svg(t) for t in MODE_LABELS]
+CHOIX_TITRE_SVG = svg(280, 40,
+    '<rect x="2" y="2" width="276" height="36" rx="12" fill="#0d0205" opacity="0.75"'
+    ' stroke="#e63946" stroke-width="2.5"/>'
+    '<text x="140" y="26" font-family="sans-serif" font-size="17" font-weight="bold" '
+    'fill="#ffe9ec" text-anchor="middle">CHOISIS TON MODE DE JEU</text>')
+
 # ---- BOSS du mode COMBAT : grand demon qui pourchasse le bot de tete
 # 3 PV : les bots le battent en lui retombant dessus (stomp), +3 pts par coup
 BOSS_SVG = svg(110, 54,
@@ -2524,6 +2577,8 @@ md_statbtn, f_statbtn, d_statbtn = asset(STATS_BTN_SVG)
 md_back, f_back, d_back = asset(BACK_SVG)
 md_opt, f_opt, d_opt = asset(OPT_SVG)
 MODE_ASSETS = [asset(s) for s in MODE_SVGS]
+MODE_PICK_ASSETS = [asset(s) for s in MODE_PICK_SVGS]
+md_titre, f_titre, d_titre = asset(CHOIX_TITRE_SVG)
 md_cloud, f_cloud, d_cloud = asset(CLOUD_SVG)
 md_band, f_band, d_band = asset(BAND_SVG)
 md_plat, f_plat, d_plat = asset(PLAT_SVG)
@@ -2551,7 +2606,8 @@ ALL_ASSETS = [(f_bg, d_bg), (f_jeu, d_jeu), (f_stats, d_stats), (f_ia, d_ia),
               (f_pa, d_pa), (f_ps, d_ps), (f_ro, d_ro), (f_bu, d_bu),
               (f_pt, d_pt), (f_mu, d_mu), (f_pi, d_pi), (f_piece, d_piece),
               (f_band2, d_band2), (f_spark, d_spark),
-              (f_boom, d_boom), (f_coin, d_coin), (f_fanf, d_fanf), (f_niv, d_niv)]
+              (f_boom, d_boom), (f_coin, d_coin), (f_fanf, d_fanf), (f_niv, d_niv),
+              *[(fa[1], fa[2]) for fa in MODE_PICK_ASSETS], (f_titre, d_titre)]
 
 # ---------------------------------------------------------------- targets json
 def costume(name, md5ext, cx, cy):
@@ -2572,6 +2628,7 @@ stage = {
     "broadcasts": BROADCASTS, "blocks": STAGE.blocks, "comments": {},
     "currentCostume": 0, "costumes": [
         costume("Menu", f_bg, 240, 180),
+        costume("ChoixMode", f_bg, 240, 180),
         costume("Jeu", f_jeu, 240, 180),
         costume("Stats", f_stats, 240, 180)],
     "sounds": [], "volume": 100, "layerOrder": 0,
@@ -2701,6 +2758,28 @@ btn_mode = {
     "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
 }
 
+mode_btns = []
+for k, (lbl, fa) in enumerate(zip(MODE_LABELS, MODE_PICK_ASSETS), 1):
+    gx = -105 if k % 2 == 1 else 105
+    gy = 75 - ((k - 1) // 2) * 70
+    mode_btns.append({
+        "isStage": False, "name": "Mode" + str(k),
+        "variables": {}, "lists": {}, "broadcasts": BROADCASTS,
+        "blocks": MODE_BTNS[k - 1].blocks, "comments": {}, "currentCostume": 0,
+        "costumes": [costume(lbl, fa[1], 85, 25)], "sounds": [], "volume": 100,
+        "layerOrder": 12 + k, "visible": False, "x": gx, "y": gy, "size": 100,
+        "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
+    })
+
+titre_mode = {
+    "isStage": False, "name": "TitreMode",
+    "variables": {}, "lists": {}, "broadcasts": BROADCASTS,
+    "blocks": TITRE_MODE.blocks, "comments": {}, "currentCostume": 0,
+    "costumes": [costume("Choix", f_titre, 140, 20)], "sounds": [], "volume": 100,
+    "layerOrder": 19, "visible": False, "x": 0, "y": 145, "size": 100,
+    "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
+}
+
 btn_back = {
     "isStage": False, "name": "BoutonRetour",
     "variables": {}, "lists": {}, "broadcasts": BROADCASTS,
@@ -2756,7 +2835,8 @@ point = {
 
 project = {
     "targets": [stage, nuage, plat, obs, piece, ia, btn_play, btn_stats, btn_opt,
-                btn_mode, btn_back, annonce, pop, point],
+                btn_mode, btn_back, annonce, pop, point,
+                *mode_btns, titre_mode],
     "monitors": monitors,
     "extensions": [],
     "meta": {"semver": "3.0.0", "vm": "2.3.4", "agent": "Vibe Code"},

@@ -48,14 +48,14 @@ brumes et fissures de lave irrégulières, îles flottantes à cristaux, pièces
 3. Choisis le fichier `ia_apprend_jouer_code_bh.sb3`
 4. Nomme le projet **« IA apprend jouer »** dans Scratch
 5. Clique sur **🟢 (drapeau vert)** : le **menu principal** s'ouvre avec quatre boutons :
-   - **▶ JOUER** : lance l'évolution immédiatement (aucune question)
+   - **▶ JOUER** : ouvre l'écran de **choix du mode de jeu** — les 6 modes sont proposés en gros boutons, il suffit d'en cliquer un pour lancer la simulation avec
    - **🎮 MODE** : choisit le mode de jeu (clic = mode suivant, 6 modes)
    - **⚙ OPTIONS** : règle tes contraintes (population, mutation, vitesse, intervalle)
    - **📊 STATS** : écran de statistiques dédié, avec le bouton **◀ MENU** pour revenir
 
 ## 🎮 Les 6 modes de jeu (bouton 🎮 MODE)
 
-Clique sur **🎮 MODE** pour changer de mode (le nom s'affiche sur le bouton), puis **▶ JOUER** :
+Tu peux aussi cliquer **🎮 MODE** au menu pour pré-sélectionner le mode (le nom s'affiche sur le bouton), puis **▶ JOUER** :
 
 | Mode | Temps imparti | Niveau | Effet |
 |---|---|---|---|
