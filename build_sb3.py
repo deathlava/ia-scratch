@@ -79,7 +79,8 @@ def comp_rep(t, node, owner):
         return (bid, False)
     if tag == "op":
         opmap = {"+": "operator_add", "-": "operator_subtract",
-                 "*": "operator_multiply", "/": "operator_divide"}
+                 "*": "operator_multiply", "/": "operator_divide",
+                 "%": "operator_modulo"}
         bid = add_block(t, opmap[node[1]], parent=owner)
         fill_input(t, bid, "NUM1", node[2])
         fill_input(t, bid, "NUM2", node[3])
@@ -175,6 +176,9 @@ def comp_stmt(t, node, prev_id):
     elif tag == "changey":
         bid = add_block(t, "motion_changeyby")
         fill_input(t, bid, "DY", node[1])
+    elif tag == "turn":
+        bid = add_block(t, "motion_turnright")
+        fill_input(t, bid, "DEGREES", node[1])
     elif tag == "changex":
         bid = add_block(t, "motion_changexby")
         fill_input(t, bid, "DX", node[1])
@@ -359,7 +363,8 @@ for n in ["monSlot", "monY", "monX"]:
 for n in ["estClone", "nuageV"]:
     NUAGE.addvar(n)
 for n in ["monSlot", "iLoc", "jLoc", "maGen", "typeTmp",
-          "tailleTmp", "nbEv", "monType", "monX", "xPrev", "pousse", "hautTmp"]:
+          "tailleTmp", "nbEv", "monType", "monX", "xPrev", "pousse", "hautTmp",
+          "baseX", "dirObs", "tObs", "baseY"]:
     OBS.addvar(n)
 for n in ["estClone"]:
     POINT.addvar(n)
@@ -579,7 +584,7 @@ bcasthat(STAGE, "demarrer", 60, 620,
                  ("if", ("not", ("cmp", ">", ("rand", 1, 100), V("mutation"))),
                      ("set", "geneTmp", ("op", "+", V("geneTmp"),
                          ("rand", ("op", "*", V("mutation"), -1), V("mutation")))))],
-                [("set", "geneTmp", ("rand", -100, 100))]),
+                [("set", "geneTmp", ("rand", -40, 100))]),
             ("if", ("cmp", "<", V("geneTmp"), -100),
                 ("set", "geneTmp", -100)),
             ("if", ("cmp", ">", V("geneTmp"), 100),
@@ -737,8 +742,8 @@ def decision_bot():
             ("set", "auSol", 0)),
         ("if", ("and",
             ("cmp", "<", V("obDist"), V("monGene2")),
-            ("cmp", "<", V("recul"), 40)),
-            ("change", "monX", ("op", "*", ("op", "/", V("vitesse"), 3), -1)),
+            ("cmp", "<", V("recul"), 12)),
+            ("change", "monX", ("op", "*", ("op", "/", V("vitesse"), 9), -1)),
             ("change", "recul", 1)))
 
 clonehat(IA, 60, 20,
@@ -815,10 +820,13 @@ clonehat(IA, 60, 20,
         ("if", ("cmp", "=", V("auSol"), 1),
             ("set", "obDist", 9999),
             *[scan_devant(n) for n in range(1, 31)],
+            ("if", ("cmp", ">", V("obDist"),
+                ("op", "+", V("monGene2"), 60)),
+                ("set", "recul", 0)),
             ("ifelse", ("cmp", ">", ("rand", 1, 100), V("apprentissage")),
-                [("if", ("cmp", "=", ("rand", 1, 4), 1),
+                [("if", ("cmp", "=", ("rand", 1, 5), 1),
                     ("change", "monX", ("op", "*", ("op", "/", V("vitesse"), 9), -1))),
-                 ("if", ("cmp", ">", ("rand", 1, 4), 2),
+                 ("if", ("cmp", ">", ("rand", 1, 5), 2),
                     ("change", "monX", ("op", "/", V("vitesse"), 9))),
                  ("if", ("cmp", "<", ("rand", 1, 100), 8),
                     ("set", "vy", V(FORCE)),
@@ -1106,26 +1114,66 @@ def etape_niveau():
             ("set", "xSpawn", 4350)),
         ("set", "xPrev", V("xSpawn")),
         ("set", "typeTmp", ("rand", 1, 100)),
-        ("if", ("cmp", "<", V("typeTmp"), 26),
+        ("if", ("cmp", "<", V("typeTmp"), 16),
             ("set", "typeTmp", 5)),
         ("if", ("and",
-            ("cmp", ">", V("typeTmp"), 25),
-            ("cmp", "<", V("typeTmp"), 46)),
+            ("cmp", ">", V("typeTmp"), 15),
+            ("cmp", "<", V("typeTmp"), 30)),
             ("set", "typeTmp", 4)),
         ("if", ("and",
-            ("cmp", ">", V("typeTmp"), 45),
-            ("cmp", "<", V("typeTmp"), 66)),
+            ("cmp", ">", V("typeTmp"), 29),
+            ("cmp", "<", V("typeTmp"), 38)),
             ("set", "typeTmp", 1)),
         ("if", ("and",
-            ("cmp", ">", V("typeTmp"), 65),
-            ("cmp", "<", V("typeTmp"), 79)),
+            ("cmp", ">", V("typeTmp"), 37),
+            ("cmp", "<", V("typeTmp"), 44)),
             ("set", "typeTmp", 2)),
         ("if", ("and",
-            ("cmp", ">", V("typeTmp"), 78),
-            ("cmp", "<", V("typeTmp"), 90)),
+            ("cmp", ">", V("typeTmp"), 43),
+            ("cmp", "<", V("typeTmp"), 49)),
             ("set", "typeTmp", 3)),
-        ("if", ("cmp", ">", V("typeTmp"), 89),
+        ("if", ("and",
+            ("cmp", ">", V("typeTmp"), 48),
+            ("cmp", "<", V("typeTmp"), 54)),
             ("set", "typeTmp", 6)),
+        ("if", ("and",
+            ("cmp", ">", V("typeTmp"), 53),
+            ("cmp", "<", V("typeTmp"), 59)),
+            ("set", "typeTmp", 7)),
+        ("if", ("and",
+            ("cmp", ">", V("typeTmp"), 58),
+            ("cmp", "<", V("typeTmp"), 63)),
+            ("set", "typeTmp", 8)),
+        ("if", ("and",
+            ("cmp", ">", V("typeTmp"), 62),
+            ("cmp", "<", V("typeTmp"), 68)),
+            ("set", "typeTmp", 9)),
+        ("if", ("and",
+            ("cmp", ">", V("typeTmp"), 67),
+            ("cmp", "<", V("typeTmp"), 72)),
+            ("set", "typeTmp", 10)),
+        ("if", ("and",
+            ("cmp", ">", V("typeTmp"), 71),
+            ("cmp", "<", V("typeTmp"), 76)),
+            ("set", "typeTmp", 11)),
+        ("if", ("and",
+            ("cmp", ">", V("typeTmp"), 75),
+            ("cmp", "<", V("typeTmp"), 79)),
+            ("set", "typeTmp", 12)),
+        ("if", ("and",
+            ("cmp", ">", V("typeTmp"), 78),
+            ("cmp", "<", V("typeTmp"), 82)),
+            ("set", "typeTmp", 13)),
+        ("if", ("and",
+            ("cmp", ">", V("typeTmp"), 81),
+            ("cmp", "<", V("typeTmp"), 85)),
+            ("set", "typeTmp", 14)),
+        ("if", ("and",
+            ("cmp", ">", V("typeTmp"), 84),
+            ("cmp", "<", V("typeTmp"), 89)),
+            ("set", "typeTmp", 15)),
+        ("if", ("cmp", ">", V("typeTmp"), 88),
+            ("set", "typeTmp", 16)),
         ("set", "tailleTmp", ("op", "+", V(TOBS), ("rand", -20, 20))),
         ("if", ("cmp", ">", V("tailleTmp"), 135),
             ("set", "tailleTmp", 135)),
@@ -1133,9 +1181,33 @@ def etape_niveau():
             ("set", "tailleTmp", 70)),
         ("if", ("cmp", "=", V("typeTmp"), 5),
             ("set", "tailleTmp", 240)),
+        ("if", ("cmp", "=", V("typeTmp"), 7),
+            ("set", "tailleTmp", 90)),
+        ("if", ("cmp", "=", V("typeTmp"), 8),
+            ("set", "tailleTmp", 140)),
+        ("if", ("cmp", "=", V("typeTmp"), 9),
+            ("set", "tailleTmp", 110)),
+        ("if", ("cmp", "=", V("typeTmp"), 10),
+            ("set", "tailleTmp", 110)),
+        ("if", ("cmp", "=", V("typeTmp"), 11),
+            ("set", "tailleTmp", 110)),
+        ("if", ("cmp", "=", V("typeTmp"), 12),
+            ("set", "tailleTmp", 130)),
+        ("if", ("cmp", "=", V("typeTmp"), 13),
+            ("set", "tailleTmp", 130)),
+        ("if", ("cmp", "=", V("typeTmp"), 14),
+            ("set", "tailleTmp", 160)),
+        ("if", ("cmp", "=", V("typeTmp"), 15),
+            ("set", "tailleTmp", 150)),
+        ("if", ("cmp", "=", V("typeTmp"), 16),
+            ("set", "tailleTmp", 150)),
         ("ifelse", ("cmp", "=", V("typeTmp"), 4),
             [("set", "hautTmp", ("rand", -52, 5))],
             [("set", "hautTmp", -1000)]),
+        ("if", ("cmp", "=", V("typeTmp"), 10),
+            ("set", "hautTmp", -8)),
+        ("if", ("cmp", "=", V("typeTmp"), 14),
+            ("set", "hautTmp", -12)),
         ("addlist", "lvlType", V("typeTmp")),
         ("addlist", "lvlD", V("xSpawn")),
         ("addlist", "lvlHaut", V("hautTmp")),
@@ -1212,9 +1284,7 @@ bcasthat(OBS, "nouveauNiveau", 60, 20,
                 ("if", ("cmp", ">", V("platIdx"), 0),
                     ("set", "hauteurPlat", ("item", "lvlHaut", V("iLoc"))),
                     ("cloneof", "Plateforme"))),
-            ("if", ("or",
-                ("cmp", "<", ("item", "lvlType", V("iLoc")), 4),
-                ("cmp", "=", ("item", "lvlType", V("iLoc")), 6)),
+            ("if", ("not", ("cmp", "=", ("item", "lvlType", V("iLoc")), 4)),
                 *cherche_slot(),
                 ("if", ("cmp", ">", V("slotIdx"), 0),
                     ("replace", "slotVivant", V("slotIdx"), 1),
@@ -1239,6 +1309,10 @@ clonehat(OBS, 60, 900,
     ("set", "monType", V("typeObstacle")),
     ("set", "monX", V("xSpawn")),
     ("set", "pousse", 15),
+    ("set", "baseX", V("xSpawn")),
+    ("set", "baseY", V("yObstacle")),
+    ("set", "dirObs", 1),
+    ("set", "tObs", ("rand", 0, 59)),
     ("ifelse", ("cmp", ">", V("monSlot"), 0),
         [("ifelse", ("cmp", "<", V("yObstacle"), -900),
             [("goto", ("op", "-", V("monX"), V("cameraX")), ("op", "+", -80,
@@ -1250,9 +1324,20 @@ clonehat(OBS, 60, 900,
          ("if", ("cmp", "=", V("monType"), 3), ("costume", "buisson")),
          ("if", ("cmp", "=", V("monType"), 5), ("costume", "mur")),
          ("if", ("cmp", "=", V("monType"), 6), ("costume", "pique")),
+         ("if", ("cmp", "=", V("monType"), 7), ("costume", "trou")),
+         ("if", ("cmp", "=", V("monType"), 8), ("costume", "fosse")),
+         ("if", ("cmp", "=", V("monType"), 9), ("costume", "marcheur")),
+         ("if", ("cmp", "=", V("monType"), 10), ("costume", "volant")),
+         ("if", ("cmp", "=", V("monType"), 11), ("costume", "rouleau")),
+         ("if", ("cmp", "=", V("monType"), 12), ("costume", "brasier")),
+         ("if", ("cmp", "=", V("monType"), 13), ("costume", "scie")),
+         ("if", ("cmp", "=", V("monType"), 14), ("costume", "plafond")),
+         ("if", ("cmp", "=", V("monType"), 15), ("costume", "tour")),
+         ("if", ("cmp", "=", V("monType"), 16), ("costume", "lave")),
          ("show",),
          ("replace", "slotX", V("monSlot"), V("monX")),
          ("forever",
+             ("change", "tObs", 1),
              ("setx", ("op", "-", V("monX"), V("cameraX"))),
              ("ifelse", ("cmp", "<", ("op", "-", V("monX"), V("cameraX")), -280),
                  [("hide",)],
@@ -1262,7 +1347,26 @@ clonehat(OBS, 60, 900,
              ("if", ("cmp", ">", V("pousse"), 100),
                  ("set", "pousse", 100)),
              ("setsize", ("op", "/",
-                 ("op", "*", V("maTaille"), V("pousse")), 100)))],
+                 ("op", "*", V("maTaille"), V("pousse")), 100)),
+             ("if", ("cmp", "=", V("monType"), 9),
+                 ("change", "monX", ("op", "*", 0.9, V("dirObs"))),
+                 ("if", ("cmp", ">", V("monX"), ("op", "+", V("baseX"), 50)),
+                     ("set", "dirObs", -1)),
+                 ("if", ("cmp", "<", V("monX"), ("op", "-", V("baseX"), 50)),
+                     ("set", "dirObs", 1))),
+             ("if", ("cmp", "=", V("monType"), 10),
+                 ("sety", ("op", "+", V("baseY"),
+                     ("op", "*", 20, ("mathop", "sin", ("op", "*", 5, V("tObs"))))))),
+             ("if", ("cmp", "=", V("monType"), 11),
+                 ("change", "monX", -1.1),
+                 ("if", ("cmp", "<", V("monX"), ("op", "-", V("baseX"), 170)),
+                     ("set", "monX", ("op", "+", V("baseX"), 50)))),
+             ("if", ("cmp", "=", V("monType"), 12),
+                 ("ifelse", ("cmp", "<", ("op", "%", V("tObs"), 60), 30),
+                     [("show",), ("costume", "brasier")],
+                     [("hide",)])),
+             ("if", ("cmp", "=", V("monType"), 13),
+                 ("turn", 24)))],
         [("deleteclone",)]))
 
 # ---- Obstacle : fin forcee (timeout de generation)
@@ -1974,6 +2078,182 @@ PIQUE_SVG = svg(24, 60,
     '<line x1="3" y1="55.5" x2="8" y2="55.5" stroke="#8d7a84" stroke-width="0.9" opacity="0.5"/>'
     '<line x1="13" y1="57" x2="19" y2="57" stroke="#8d7a84" stroke-width="0.9" opacity="0.4"/>')
 
+TROU_SVG = svg(30, 24,
+    '<defs>'
+    '<radialGradient id="hole" cx="0.5" cy="0.45" r="0.62">'
+    '<stop offset="0" stop-color="#000000"/><stop offset="0.72" stop-color="#0d0205"/>'
+    '<stop offset="1" stop-color="#2b0a12"/></radialGradient>'
+    '</defs>'
+    '<ellipse cx="15" cy="14" rx="14" ry="9" fill="url(#hole)" stroke="#3d0714" stroke-width="2"/>'
+    '<path d="M 3 10 Q 8 5 15 6 Q 24 5.5 27 11" fill="none" stroke="#7a2c3a" stroke-width="1.6" opacity="0.9"/>'
+    '<polygon points="6,11 9,8.5 12,11" fill="#1a070b"/>'
+    '<polygon points="18,10.5 21,8 24,10.8" fill="#1a070b"/>'
+    '<ellipse cx="15" cy="13" rx="9" ry="4.5" fill="#000000"/>')
+
+FOSSE_SVG = svg(34, 24,
+    '<defs>'
+    '<radialGradient id="pit" cx="0.5" cy="0.45" r="0.6">'
+    '<stop offset="0" stop-color="#000000"/><stop offset="0.7" stop-color="#0d0205"/>'
+    '<stop offset="1" stop-color="#2b0a12"/></radialGradient>'
+    '</defs>'
+    '<ellipse cx="17" cy="14" rx="16" ry="9" fill="url(#pit)" stroke="#3d0714" stroke-width="2"/>'
+    '<path d="M 2 11 Q 10 4 17 5.5 Q 26 4.5 32 11" fill="none" stroke="#7a2c3a" stroke-width="1.6" opacity="0.9"/>'
+    '<polygon points="5,11 8,8 11,11" fill="#1a070b"/>'
+    '<polygon points="13,10 16,7.5 19,10" fill="#1a070b"/>'
+    '<polygon points="22,10.5 25,8 28,11" fill="#1a070b"/>'
+    '<ellipse cx="17" cy="13" rx="12" ry="4.5" fill="#000000"/>'
+    '<polygon points="8,16 10,13.5 12,16" fill="#571b26" opacity="0.8"/>'
+    '<polygon points="23,16 25,13.5 27,16" fill="#571b26" opacity="0.8"/>')
+
+MARCHEUR_SVG = svg(30, 28,
+    '<defs>'
+    '<radialGradient id="impb" cx="0.4" cy="0.3" r="0.9">'
+    '<stop offset="0" stop-color="#a4253a"/><stop offset="0.6" stop-color="#7a1626"/>'
+    '<stop offset="1" stop-color="#3d0714"/></radialGradient>'
+    '<radialGradient id="impeye" cx="0.5" cy="0.5" r="0.5">'
+    '<stop offset="0" stop-color="#ffd95e" stop-opacity="0.95"/>'
+    '<stop offset="1" stop-color="#ffd95e" stop-opacity="0"/></radialGradient>'
+    '</defs>'
+    '<ellipse cx="15" cy="26" rx="10" ry="2.4" fill="#0d0205" opacity="0.55"/>'
+    '<polygon points="8,26 9,19 12,19 12,26" fill="#4a0714" stroke="#1a070b" stroke-width="1.2"/>'
+    '<polygon points="18,26 18,19 21,19 22,26" fill="#4a0714" stroke="#1a070b" stroke-width="1.2"/>'
+    '<polygon points="7,3 10,0.5 11.5,4" fill="#ff7a4d" stroke="#1a070b" stroke-width="1" stroke-linejoin="round"/>'
+    '<polygon points="23,3 20,0.5 18.5,4" fill="#ff7a4d" stroke="#1a070b" stroke-width="1" stroke-linejoin="round"/>'
+    '<ellipse cx="15" cy="12" rx="9" ry="8.5" fill="url(#impb)" stroke="#1a070b" stroke-width="1.8"/>'
+    '<circle cx="11" cy="10" r="3.4" fill="url(#impeye)"/>'
+    '<circle cx="19" cy="10" r="3.4" fill="url(#impeye)"/>'
+    '<circle cx="11" cy="10" r="1.6" fill="#ffd95e" stroke="#7a5b10" stroke-width="0.6"/>'
+    '<circle cx="19" cy="10" r="1.6" fill="#ffd95e" stroke="#7a5b10" stroke-width="0.6"/>'
+    '<polygon points="11.5,9.4 12.4,10 11.5,10.6" fill="#1a070b"/>'
+    '<polygon points="19.5,9.4 18.6,10 19.5,10.6" fill="#1a070b"/>'
+    '<path d="M 10 16 Q 15 20 20 16 Q 17.5 17.5 15 17 Q 12.5 17.5 10 16 Z" fill="#ffd95e" stroke="#1a070b" stroke-width="0.8"/>'
+    '<polygon points="12,16.4 13.2,16.7 12.6,18" fill="#f5efe6"/>'
+    '<polygon points="15,16.8 16.2,16.8 15.6,18.2" fill="#f5efe6"/>')
+
+VOLANT_SVG = svg(32, 22,
+    '<defs>'
+    '<linearGradient id="wingL" x1="0" y1="0" x2="1" y2="1">'
+    '<stop offset="0" stop-color="#a4253a"/><stop offset="1" stop-color="#4a0714"/></linearGradient>'
+    '<linearGradient id="wingR" x1="1" y1="0" x2="0" y2="1">'
+    '<stop offset="0" stop-color="#a4253a"/><stop offset="1" stop-color="#4a0714"/></linearGradient>'
+    '<radialGradient id="skul" cx="0.42" cy="0.35" r="0.9">'
+    '<stop offset="0" stop-color="#f5efe6"/><stop offset="0.7" stop-color="#c9b8ac"/>'
+    '<stop offset="1" stop-color="#8d7a84"/></radialGradient>'
+    '</defs>'
+    '<path d="M 10 11 Q 2 3 0.5 8 Q 3 12 1 15 Q 6 15 10 13 Z" fill="url(#wingL)" stroke="#1a070b" stroke-width="1.2"/>'
+    '<path d="M 22 11 Q 30 3 31.5 8 Q 29 12 31 15 Q 26 15 22 13 Z" fill="url(#wingR)" stroke="#1a070b" stroke-width="1.2"/>'
+    '<circle cx="16" cy="11" r="6.5" fill="url(#skul)" stroke="#1a070b" stroke-width="1.6"/>'
+    '<circle cx="13.6" cy="9.5" r="2.2" fill="#1a070b"/>'
+    '<circle cx="18.4" cy="9.5" r="2.2" fill="#1a070b"/>'
+    '<circle cx="13.9" cy="9.2" r="0.8" fill="#ff2e2e"/>'
+    '<circle cx="18.1" cy="9.2" r="0.8" fill="#ff2e2e"/>'
+    '<polygon points="14,14.5 16,16 18,14.5 16,18.5" fill="#1a070b"/>'
+    '<line x1="12" y1="14" x2="14.5" y2="14.8" stroke="#1a070b" stroke-width="0.8"/>'
+    '<line x1="20" y1="14" x2="17.5" y2="14.8" stroke="#1a070b" stroke-width="0.8"/>')
+
+ROULEAU_SVG = svg(28, 28,
+    '<defs>'
+    '<radialGradient id="bold" cx="0.4" cy="0.35" r="0.9">'
+    '<stop offset="0" stop-color="#8d7a84"/><stop offset="0.55" stop-color="#57414b"/>'
+    '<stop offset="1" stop-color="#1a1015"/></radialGradient>'
+    '<radialGradient id="boldg" cx="0.5" cy="0.5" r="0.5">'
+    '<stop offset="0" stop-color="#ff2e2e" stop-opacity="0.75"/>'
+    '<stop offset="1" stop-color="#ff2e2e" stop-opacity="0"/></radialGradient>'
+    '</defs>'
+    '<polygon points="14,0.5 16.5,3.5 20,2 20.5,5.5 24.5,6 23.5,9.5 27,12 24.5,14.5 27,17.5 23.5,19 24,22.5 20.5,23 20,26.5 16.5,25.5 14,28 11.5,25.5 8,26.5 7.5,23 4,22.5 4.5,19 1,17.5 3.5,14.5 1,12 4.5,9.5 3.5,6 7.5,5.5 8,2 11.5,3.5" fill="url(#bold)" stroke="#0d0205" stroke-width="1.6" stroke-linejoin="round"/>'
+    '<circle cx="14" cy="14" r="12" fill="url(#boldg)"/>'
+    '<circle cx="14" cy="14" r="7" fill="none" stroke="#0d0205" stroke-width="1.4"/>'
+    '<circle cx="14" cy="14" r="2.5" fill="#e63946" stroke="#0d0205" stroke-width="1"/>'
+    '<line x1="14" y1="7" x2="14" y2="11.5" stroke="#0d0205" stroke-width="1.3"/>'
+    '<line x1="14" y1="16.5" x2="14" y2="21" stroke="#0d0205" stroke-width="1.3"/>'
+    '<line x1="7" y1="14" x2="11.5" y2="14" stroke="#0d0205" stroke-width="1.3"/>'
+    '<line x1="16.5" y1="14" x2="21" y2="14" stroke="#0d0205" stroke-width="1.3"/>')
+
+BRASIER_SVG = svg(26, 46,
+    '<defs>'
+    '<linearGradient id="flam" x1="0" y1="1" x2="0" y2="0">'
+    '<stop offset="0" stop-color="#ff2e2e"/><stop offset="0.4" stop-color="#ff7a4d"/>'
+    '<stop offset="0.75" stop-color="#ffd95e"/><stop offset="1" stop-color="#fff3c4"/></linearGradient>'
+    '<radialGradient id="fleglow" cx="0.5" cy="0.6" r="0.6">'
+    '<stop offset="0" stop-color="#ff7a4d" stop-opacity="0.7"/>'
+    '<stop offset="1" stop-color="#ff7a4d" stop-opacity="0"/></radialGradient>'
+    '</defs>'
+    '<circle cx="13" cy="26" r="13" fill="url(#fleglow)"/>'
+    '<path d="M 5 44 Q 2 32 7 24 Q 6 18 10 14 Q 10 8 13 2 Q 16 8 16 14 Q 20 18 19 24 Q 24 32 21 44 Z" fill="url(#flam)" stroke="#7a1626" stroke-width="1.6" stroke-linejoin="round"/>'
+    '<path d="M 9 42 Q 8 34 11 28 Q 10 22 13 16 Q 16 22 15 28 Q 18 34 17 42 Z" fill="#fff3c4" opacity="0.85"/>'
+    '<polygon points="13,2 14.2,7 11.8,7" fill="#fffbe8"/>'
+    '<rect x="4" y="42" width="18" height="4" rx="1.5" fill="#1a1015" stroke="#0d0205" stroke-width="1.2"/>')
+
+SCIE_SVG = svg(30, 30,
+    '<defs>'
+    '<radialGradient id="sawb" cx="0.42" cy="0.38" r="0.9">'
+    '<stop offset="0" stop-color="#e8e8f2"/><stop offset="0.6" stop-color="#a8a8b8"/>'
+    '<stop offset="1" stop-color="#57575f"/></radialGradient>'
+    '<radialGradient id="sawg" cx="0.5" cy="0.5" r="0.5">'
+    '<stop offset="0" stop-color="#ff2e2e" stop-opacity="0.8"/>'
+    '<stop offset="1" stop-color="#ff2e2e" stop-opacity="0"/></radialGradient>'
+    '</defs>'
+    '<circle cx="15" cy="15" r="14.5" fill="url(#sawg)"/>'
+    '<polygon points="15,0.5 17,4 20.5,2.5 20.5,6.5 24.5,6.5 23,10 27,12 24.5,15 27,18 23,20 24.5,23.5 20.5,23.5 20.5,27.5 17,26 15,29.5 13,26 9.5,27.5 9.5,23.5 5.5,23.5 7,20 3,18 5.5,15 3,12 7,10 5.5,6.5 9.5,6.5 9.5,2.5 13,4" fill="url(#sawb)" stroke="#2d2d34" stroke-width="1.5" stroke-linejoin="round"/>'
+    '<circle cx="15" cy="15" r="8.5" fill="none" stroke="#2d2d34" stroke-width="1.6"/>'
+    '<circle cx="15" cy="15" r="3" fill="#e63946" stroke="#0d0205" stroke-width="1.2"/>'
+    '<circle cx="15" cy="15" r="1" fill="#ffd95e"/>'
+    '<line x1="15" y1="7.5" x2="15" y2="11" stroke="#2d2d34" stroke-width="1.4"/>'
+    '<line x1="15" y1="19" x2="15" y2="22.5" stroke="#2d2d34" stroke-width="1.4"/>'
+    '<line x1="7.5" y1="15" x2="11" y2="15" stroke="#2d2d34" stroke-width="1.4"/>'
+    '<line x1="19" y1="15" x2="22.5" y2="15" stroke="#2d2d34" stroke-width="1.4"/>')
+
+PLAFOND_SVG = svg(60, 20,
+    '<defs>'
+    '<linearGradient id="ceil" x1="0" y1="0" x2="0" y2="1">'
+    '<stop offset="0" stop-color="#3d0714"/><stop offset="1" stop-color="#1a070b"/></linearGradient>'
+    '<linearGradient id="cspi" x1="0" y1="0" x2="0" y2="1">'
+    '<stop offset="0" stop-color="#e8e8f2"/><stop offset="1" stop-color="#8b8b98"/></linearGradient>'
+    '</defs>'
+    '<rect x="1" y="1" width="58" height="7" rx="2" fill="url(#ceil)" stroke="#0d0205" stroke-width="1.4"/>'
+    '<polygon points="4,8 9,19 14,8" fill="url(#cspi)" stroke="#3d3d46" stroke-width="1.2" stroke-linejoin="round"/>'
+    '<polygon points="18,8 24,19 30,8" fill="url(#cspi)" stroke="#3d3d46" stroke-width="1.2" stroke-linejoin="round"/>'
+    '<polygon points="34,8 40,19 46,8" fill="url(#cspi)" stroke="#3d3d46" stroke-width="1.2" stroke-linejoin="round"/>'
+    '<polygon points="50,8 55,19 58,8" fill="url(#cspi)" stroke="#3d3d46" stroke-width="1.2" stroke-linejoin="round"/>'
+    '<polygon points="24,8 25.6,14 22.4,14" fill="#ff2e2e" opacity="0.85"/>'
+    '<polygon points="40,8 41.6,14 38.4,14" fill="#ff2e2e" opacity="0.85"/>'
+    '<line x1="6" y1="3.5" x2="54" y2="3.5" stroke="#8d7a84" stroke-width="0.8" opacity="0.45"/>')
+
+TOUR_SVG = svg(26, 40,
+    '<defs>'
+    '<linearGradient id="crate" x1="0" y1="0" x2="1" y2="1">'
+    '<stop offset="0" stop-color="#8d5a2b"/><stop offset="0.5" stop-color="#6b3f1d"/>'
+    '<stop offset="1" stop-color="#3d220e"/></linearGradient>'
+    '<linearGradient id="crate2" x1="0" y1="0" x2="1" y2="1">'
+    '<stop offset="0" stop-color="#a4253a"/><stop offset="0.5" stop-color="#7a1626"/>'
+    '<stop offset="1" stop-color="#3d0714"/></linearGradient>'
+    '</defs>'
+    '<ellipse cx="13" cy="38.5" rx="12" ry="2.4" fill="#0d0205" opacity="0.55"/>'
+    '<rect x="2" y="26" width="22" height="12" fill="url(#crate)" stroke="#1a070b" stroke-width="1.6"/>'
+    '<line x1="2" y1="32" x2="24" y2="32" stroke="#1a070b" stroke-width="1.2"/>'
+    '<line x1="13" y1="26" x2="13" y2="38" stroke="#1a070b" stroke-width="1.2"/>'
+    '<rect x="3.5" y="14" width="19" height="11" fill="url(#crate2)" stroke="#1a070b" stroke-width="1.6"/>'
+    '<line x1="3.5" y1="19.5" x2="22.5" y2="19.5" stroke="#1a070b" stroke-width="1.1"/>'
+    '<rect x="5.5" y="4" width="15" height="9.5" fill="url(#crate)" stroke="#1a070b" stroke-width="1.6"/>'
+    '<line x1="5.5" y1="8.75" x2="20.5" y2="8.75" stroke="#1a070b" stroke-width="1"/>'
+    '<polygon points="13,1 15,4 11,4" fill="#ffd95e" stroke="#1a070b" stroke-width="0.8"/>')
+
+LAVE_SVG = svg(38, 16,
+    '<defs>'
+    '<linearGradient id="lav" x1="0" y1="0" x2="0" y2="1">'
+    '<stop offset="0" stop-color="#ffd95e"/><stop offset="0.35" stop-color="#ff7a4d"/>'
+    '<stop offset="1" stop-color="#c81d25"/></linearGradient>'
+    '<radialGradient id="lavg" cx="0.5" cy="0.4" r="0.7">'
+    '<stop offset="0" stop-color="#ff7a4d" stop-opacity="0.8"/>'
+    '<stop offset="1" stop-color="#ff7a4d" stop-opacity="0"/></radialGradient>'
+    '</defs>'
+    '<ellipse cx="19" cy="9" rx="18.5" ry="6.5" fill="url(#lavg)"/>'
+    '<path d="M 1 8 Q 5 4.5 9 7 Q 13 4 17 6.5 Q 21 3.5 25 6.5 Q 29 4 33 7 Q 36 5 37 8 Q 34 13 28 13.5 Q 19 14.5 10 13.5 Q 4 13 1 8 Z" fill="url(#lav)" stroke="#7a1626" stroke-width="1.4"/>'
+    '<path d="M 6 9 Q 10 7.5 14 9" fill="none" stroke="#fff3c4" stroke-width="1" opacity="0.75"/>'
+    '<path d="M 22 9.5 Q 26 8 30 9.5" fill="none" stroke="#fff3c4" stroke-width="1" opacity="0.75"/>'
+    '<circle cx="12" cy="6.5" r="1.1" fill="#fff3c4" opacity="0.9"/>'
+    '<circle cx="27" cy="7" r="0.9" fill="#fff3c4" opacity="0.9"/>')
+
 PIECE_SVG = svg(18, 18,
     '<defs>'
     '<radialGradient id="coing" cx="0.38" cy="0.32" r="0.95">'
@@ -2015,6 +2295,16 @@ md_jeu, f_jeu, d_jeu = asset(JEU_BG)
 md_stats, f_stats, d_stats = asset(STATS_BG)
 md_ia, f_ia, d_ia = asset(IA_SVG)
 md_ob, f_ob, d_ob = asset(OBS_SVG)
+md_trou, f_trou, d_trou = asset(TROU_SVG)
+md_fosse, f_fosse, d_fosse = asset(FOSSE_SVG)
+md_march, f_march, d_march = asset(MARCHEUR_SVG)
+md_volant, f_volant, d_volant = asset(VOLANT_SVG)
+md_roul, f_roul, d_roul = asset(ROULEAU_SVG)
+md_bras, f_bras, d_bras = asset(BRASIER_SVG)
+md_scie, f_scie, d_scie = asset(SCIE_SVG)
+md_plaf, f_plaf, d_plaf = asset(PLAFOND_SVG)
+md_tour, f_tour, d_tour = asset(TOUR_SVG)
+md_lave, f_lave, d_lave = asset(LAVE_SVG)
 md_play, f_play, d_play = asset(PLAY_SVG)
 md_statbtn, f_statbtn, d_statbtn = asset(STATS_BTN_SVG)
 md_back, f_back, d_back = asset(BACK_SVG)
@@ -2094,9 +2384,19 @@ obs = {
                  costume("rocher", f_ro, 12, 30),
                  costume("buisson", f_bu, 12, 30),
                  costume("mur", f_mu, 12, 30),
-                 costume("pique", f_pi, 12, 30)], "sounds": [], "volume": 100,
+                 costume("pique", f_pi, 12, 30),
+                 costume("trou", f_trou, 15, 12),
+                 costume("fosse", f_fosse, 17, 12),
+                 costume("marcheur", f_march, 15, 14),
+                 costume("volant", f_volant, 16, 11),
+                 costume("rouleau", f_roul, 14, 14),
+                 costume("brasier", f_bras, 13, 23),
+                 costume("scie", f_scie, 15, 15),
+                 costume("plafond", f_plaf, 30, 10),
+                 costume("tour", f_tour, 13, 20),
+                 costume("lave", f_lave, 19, 8)], "sounds": [], "volume": 100,
     "layerOrder": 3, "visible": False, "x": 300, "y": -50, "size": 100,
-    "direction": 90, "draggable": False, "rotationStyle": "don't rotate",
+    "direction": 90, "draggable": False, "rotationStyle": "all around",
 }
 
 nuage = {
@@ -2131,6 +2431,10 @@ for vname in ["niveau", G, "record", "vivants", "vitesse", "apprentissage", "tem
                      "params": {"VARIABLE": vname}, "sprite": None, "value": 0,
                      "width": 0, "height": 0, "x": mx, "y": my, "visible": False,
                      "sliderMin": 0, "sliderMax": 100, "isDiscrete": True})
+monitors.append({"id": vid("compteurGen"), "mode": "large", "opcode": "data_variable",
+                 "params": {"VARIABLE": G}, "sprite": None, "value": 0,
+                 "width": 0, "height": 0, "x": 150, "y": 152, "visible": True,
+                 "sliderMin": 0, "sliderMax": 100, "isDiscrete": True})
 STATS_POS = [(G, -238, 118), ("record", -130, 118), (GENE, -5, 118), (GENEB, 110, 118),
              (GENEC, 210, 118), (GENED, 210, 92), (GENEE, 210, 66),
              ("population", -238, 92), ("mutation", -130, 92),

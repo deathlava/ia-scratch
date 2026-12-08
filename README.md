@@ -108,12 +108,33 @@ taille des obstacles, hauteur des îles. **Rien ne bouge** : les obstacles reste
 génération (sélection équitable — tout le monde court le même monde fixe). Le niveau se
 termine quand **tous les bots sont morts** ou que **le dernier a franchi la ligne
 d'arrivée** — puis un nouveau niveau est généré, avec de plus en plus d'événements
-(jusqu'à 14, espacement garanti ≥ 70 px) et des bots plus rapides.
+(jusqu'à 22, espacement garanti ≥ 120 px) et des bots plus rapides. Un **grand compteur
+de génération** s'affiche en haut à droite de l'écran de jeu.
 
-Les **6 types d'événements** : 🌵 pic d'obsidienne, 🪦 pierre tombale, 🥀 buisson mort,
-☁️ île flottante, 🧱 **mur** (taille 240 — trop haut pour sauter, il faut passer par
-l'escalier d'îles) et 🔻 **piques** — qui sont aussi **posés sur les îles**
-(40 % des îles en hébergent un : atterrir dessus devient risqué !).
+Les **16 types d'événements** :
+
+| Type | Effet |
+|---|---|
+| 🌵 pic d'obsidienne | saute par-dessus |
+| 🪦 pierre tombale | saute par-dessus |
+| 🧮 buisson mort | saute par-dessus |
+| ☁️ îte flottante | bonus +1 si posé dessus (parfois avec des piques !) |
+| 🧱 mur | trop haut pour sauter : contourne-le par l'escalier d'îtes |
+| 🔻 piques | posés au sol **et sur les îtes** (40 % des îtes en hébergent) |
+| 🕳 **trou** | saute par-dessus le gouffre |
+| ⛳ **fosse** | un gouffre plus large : saut parfait (ou dash !) |
+| 👹 **marcheur** | un ennemi qui patrouille de gauche à droite — saute au bon moment |
+| 🦇 **volant** | un ennemi volant qui oscille en l'air — passe dessous ou chronomètre |
+| 🪨 **rouleau** | un rocher hérissé qui roule VERS les bots, puis réapparaît |
+| 🔥 **brasier** | un jet de flammes qui s'allume et s'éteint — passe quand c'est éteint ! |
+| ⚙️ **scie** | une lame circulaire qui tourne au sol |
+| 🏗 **plafond de piques** | une barre de piques suspendue : ne saute PAS dessous ! |
+| 📦 **tour de caisses** | empilement haut : saut propre ou double saut |
+| 🌋 **lave** | une flaque de lave large : le dash aide à la franchir |
+
+Les **ennemis bougent** (marcheurs, volants, rouleaux) : tout le reste reste fixe.
+En plus, ~30 % des obstacles simples sont **doublés** d'un second obstacle bonus et
+~25 % ont des **piques additionnels** posés juste après.
 
 ## 📊 Les stats (avec graphique !)
 
